@@ -1,10 +1,22 @@
 import { ENV } from "../../../config/env";
 import { IAuthService } from "../services/IAuthService";
 import {
-    AuthResponse,
-    LoginRequest,
-    RegisterRequest,
+  AuthResponse,
+  LoginRequest,
+  RegisterRequest,
 } from "../types/auth.types";
+
+const parseErrorMessage = async (
+  response: Response,
+  fallback: string,
+): Promise<string> => {
+  try {
+    const data = await response.json();
+    return data?.error || data?.mensaje || fallback;
+  } catch {
+    return fallback;
+  }
+};
 
 export const authApi: IAuthService = {
   async login(credentials: LoginRequest): Promise<AuthResponse> {
@@ -15,8 +27,11 @@ export const authApi: IAuthService = {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(errorText || "Correo o contraseña incorrectos");
+      const message = await parseErrorMessage(
+        response,
+        "Correo o contraseña incorrectos",
+      );
+      throw new Error(message);
     }
 
     return response.json();
@@ -30,8 +45,11 @@ export const authApi: IAuthService = {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(errorText || "No se pudo completar el registro");
+      const message = await parseErrorMessage(
+        response,
+        "No se pudo completar el registro",
+      );
+      throw new Error(message);
     }
 
     return response.json();
