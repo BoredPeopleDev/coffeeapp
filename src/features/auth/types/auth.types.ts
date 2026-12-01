@@ -1,3 +1,5 @@
+export type UserRole = "ADMIN" | "GERENTE" | "EMPLEADO" | "CLIENTE";
+
 export interface LoginRequest {
   correo: string;
   password: string;
@@ -10,7 +12,9 @@ export interface RegisterRequest {
 }
 
 export interface AuthResponse {
+  id: string;
   mensaje: string;
   nombre: string;
   correo: string;
+  rol: UserRole;
 }
