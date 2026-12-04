@@ -53,7 +53,7 @@ const verUsuario = (usuario: typeof usuarios[number]) => {
   router.push({
     pathname: "/(admin)/usuario-detalle",
     params: {
-      id: String(usuario.id),
+      id: usuario.id,
     },
   });
 };

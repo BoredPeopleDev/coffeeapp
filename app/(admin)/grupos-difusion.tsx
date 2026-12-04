@@ -22,75 +22,34 @@ import {
   UserPlus,
   X,
 } from "lucide-react-native";
-
+import {
+  useGrupos,
+  Grupo,
+} from "../../src/features/admin/context/GruposContext";
 import { router } from "expo-router";
 
 // ==========================================
 // TIPO DE GRUPO
 // ==========================================
 
-type Grupo = {
-  id: string;
-  nombre: string;
-  descripcion: string;
-  tipo: string;
-  cantidad: number;
-  habilitado: boolean;
-};
+
 
 // ==========================================
 // GRUPOS INICIALES
 // ==========================================
 
-const gruposIniciales: Grupo[] = [
-  {
-    id: "1",
-    nombre: "Todos los clientes",
-    descripcion: "Clientes activos de CAFILOVERS",
-    tipo: "General",
-    cantidad: 856,
-    habilitado: true,
-  },
-  {
-    id: "2",
-    nombre: "Clientes frecuentes",
-    descripcion: "Clientes con visitas recurrentes",
-    tipo: "Frecuencia",
-    cantidad: 320,
-    habilitado: true,
-  },
-  {
-    id: "3",
-    nombre: "Clientes inactivos",
-    descripcion: "Clientes sin visitas recientes",
-    tipo: "Inactividad",
-    cantidad: 125,
-    habilitado: true,
-  },
-  {
-    id: "4",
-    nombre: "Sucursal principal",
-    descripcion: "Clientes de la sucursal principal",
-    tipo: "Sucursal",
-    cantidad: 480,
-    habilitado: true,
-  },
-  {
-    id: "5",
-    nombre: "Segunda sucursal",
-    descripcion: "Clientes de la segunda sucursal",
-    tipo: "Sucursal",
-    cantidad: 376,
-    habilitado: true,
-  },
-];
 
 // ==========================================
 // PANTALLA PRINCIPAL
 // ==========================================
 
 export default function GruposDifusionScreen() {
-  const [grupos, setGrupos] = useState<Grupo[]>(gruposIniciales);
+  const {
+    grupos,
+    agregarGrupo,
+    cambiarEstadoGrupo,
+    quitarGrupo,
+  } = useGrupos();
   const [busqueda, setBusqueda] = useState("");
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [nombre, setNombre] = useState("");
@@ -123,7 +82,7 @@ export default function GruposDifusionScreen() {
       habilitado: true,
     };
 
-    setGrupos((actuales) => [...actuales, nuevoGrupo]);
+    agregarGrupo(nuevoGrupo);
 
     setNombre("");
     setDescripcion("");
@@ -139,15 +98,7 @@ export default function GruposDifusionScreen() {
   // HABILITAR / DESHABILITAR GRUPO
   // ==========================================
 
-  const cambiarEstadoGrupo = (id: string) => {
-    setGrupos((actuales) =>
-      actuales.map((grupo) =>
-        grupo.id === id
-          ? { ...grupo, habilitado: !grupo.habilitado }
-          : grupo
-      )
-    );
-  };
+  
 
   // ==========================================
   // MOSTRAR DETALLE
@@ -167,35 +118,32 @@ export default function GruposDifusionScreen() {
   // ==========================================
 
   const eliminarGrupo = (id: string) => {
-    const grupo = grupos.find((item) => item.id === id);
+  const grupo = grupos.find((item) => item.id === id);
 
-    if (!grupo || grupo.tipo !== "Personalizado") {
-      Alert.alert(
-        "No disponible",
-        "Los grupos predeterminados no se pueden eliminar."
-      );
-      return;
-    }
-
+  if (!grupo || grupo.tipo !== "Personalizado") {
     Alert.alert(
-      "Eliminar grupo",
-      `¿Deseas eliminar "${grupo.nombre}"?`,
-      [
-        {
-          text: "Cancelar",
-          style: "cancel",
-        },
-        {
-          text: "Eliminar",
-          style: "destructive",
-          onPress: () =>
-            setGrupos((actuales) =>
-              actuales.filter((item) => item.id !== id)
-            ),
-        },
-      ]
+      "No disponible",
+      "Los grupos predeterminados no se pueden eliminar."
     );
-  };
+    return;
+  }
+
+  Alert.alert(
+    "Eliminar grupo",
+    `¿Deseas eliminar "${grupo.nombre}"?`,
+    [
+      {
+        text: "Cancelar",
+        style: "cancel",
+      },
+      {
+        text: "Eliminar",
+        style: "destructive",
+        onPress: () => quitarGrupo(id),
+      },
+    ]
+  );
+};
 
   // ==========================================
   // ICONOS SEGÚN EL TIPO DE GRUPO

@@ -10,7 +10,7 @@ import {
   StatusBar,
   Alert,
 } from "react-native";
-
+import { useGrupos } from "../../src/features/admin/context/GruposContext";
 import {
   ArrowLeft,
   BellRing,
@@ -24,56 +24,26 @@ import {
 
 import { router } from "expo-router";
 
-type Grupo =
-  | "Todos los clientes"
-  | "Clientes frecuentes"
-  | "Clientes inactivos"
-  | "Sucursal principal"
-  | "Segunda sucursal";
-
-const grupos: {
-  nombre: Grupo;
-  descripcion: string;
-  cantidad: string;
-}[] = [
-  {
-    nombre: "Todos los clientes",
-    descripcion: "Todos los clientes activos y elegibles",
-    cantidad: "856",
-  },
-  {
-    nombre: "Clientes frecuentes",
-    descripcion: "Clientes con visitas recurrentes",
-    cantidad: "320",
-  },
-  {
-    nombre: "Clientes inactivos",
-    descripcion: "Clientes sin visitas recientes",
-    cantidad: "125",
-  },
-  {
-    nombre: "Sucursal principal",
-    descripcion: "Clientes de la sucursal principal",
-    cantidad: "480",
-  },
-  {
-    nombre: "Segunda sucursal",
-    descripcion: "Clientes de la segunda sucursal",
-    cantidad: "376",
-  },
-];
 
 export default function NotificacionNuevaScreen() {
   const [titulo, setTitulo] = useState("");
   const [mensaje, setMensaje] = useState("");
-  const [grupo, setGrupo] = useState<Grupo>("Todos los clientes");
+  
   const [tipoEnvio, setTipoEnvio] = useState<"Ahora" | "Programar">("Ahora");
   const [fecha, setFecha] = useState("");
   const [hora, setHora] = useState("");
 
-  const grupoSeleccionado = grupos.find(
-    (item) => item.nombre === grupo
-  );
+ const { grupos } = useGrupos();
+
+const [grupoId, setGrupoId] = useState("1");
+
+const gruposDisponibles = grupos.filter(
+  (item) => item.habilitado
+);
+
+const grupoSeleccionado =
+  gruposDisponibles.find((item) => item.id === grupoId) ??
+  gruposDisponibles[0];
 
   const validarFormulario = () => {
     if (!titulo.trim()) {
@@ -98,11 +68,16 @@ export default function NotificacionNuevaScreen() {
   };
 
   const mostrarVistaPrevia = () => {
-    if (!validarFormulario()) return;
-
+    if (!grupoSeleccionado) {
+  Alert.alert(
+    "Sin grupos disponibles",
+    "Necesitas tener al menos un grupo habilitado para crear una campaña."
+  );
+  return false;
+}
     Alert.alert(
       "Vista previa de la notificación",
-      `${titulo}\n\n${mensaje}\n\nDestinatarios: ${grupo}\nEnvío: ${
+      `${titulo}\n\n${mensaje}\n\nDestinatarios: ${grupoSeleccionado.nombre}\nEnvío: ${
         tipoEnvio === "Ahora"
           ? "Inmediato"
           : `${fecha} a las ${hora}`
@@ -231,62 +206,63 @@ export default function NotificacionNuevaScreen() {
             Selecciona el grupo que recibirá esta promoción.
           </Text>
 
-          {grupos.map((item) => {
-            const seleccionado = grupo === item.nombre;
+          {gruposDisponibles.map((item) => {
+  const seleccionado = grupoSeleccionado?.id === item.id;
 
-            return (
-              <Pressable
-                key={item.nombre}
-                style={[
-                  styles.groupOption,
-                  seleccionado && styles.groupOptionSelected,
-                ]}
-                onPress={() => setGrupo(item.nombre)}
-              >
-                <View style={styles.groupOptionInfo}>
-                  <Text
-                    style={[
-                      styles.groupName,
-                      seleccionado && styles.groupNameSelected,
-                    ]}
-                  >
-                    {item.nombre}
-                  </Text>
+  return (
+    <Pressable
+      key={item.id}
+      style={[
+        styles.groupOption,
+        seleccionado && styles.groupOptionSelected,
+      ]}
+      onPress={() => setGrupoId(item.id)}
+    >
+      <View style={styles.groupOptionInfo}>
+        <Text
+          style={[
+            styles.groupName,
+            seleccionado && styles.groupNameSelected,
+          ]}
+        >
+          {item.nombre}
+        </Text>
 
-                  <Text style={styles.groupDescription}>
-                    {item.descripcion}
-                  </Text>
-                </View>
+        <Text style={styles.groupDescription}>
+          {item.descripcion}
+        </Text>
+      </View>
 
-                <View style={styles.groupRight}>
-                  <Text style={styles.groupCount}>
-                    {item.cantidad}
-                  </Text>
+      <View style={styles.groupRight}>
+        <Text style={styles.groupCount}>
+          {item.cantidad}
+        </Text>
 
-                  <View
-                    style={[
-                      styles.radio,
-                      seleccionado && styles.radioSelected,
-                    ]}
-                  >
-                    {seleccionado && (
-                      <View style={styles.radioInner} />
-                    )}
-                  </View>
-                </View>
-              </Pressable>
-            );
-          })}
+        <View
+          style={[
+            styles.radio,
+            seleccionado && styles.radioSelected,
+          ]}
+        >
+          {seleccionado && (
+            <View style={styles.radioInner} />
+          )}
+        </View>
+      </View>
+    </Pressable>
+  );
+})}
 
           <View style={styles.recipientSummary}>
-            <Users color="#80583D" size={18} />
-            <Text style={styles.recipientSummaryText}>
-              Destinatarios estimados:{" "}
-              <Text style={styles.recipientSummaryNumber}>
-                {grupoSeleccionado?.cantidad ?? "0"} clientes
-              </Text>
-            </Text>
-          </View>
+  <Users color="#80583D" size={18} />
+
+  <Text style={styles.recipientSummaryText}>
+    Destinatarios estimados:{" "}
+    <Text style={styles.recipientSummaryNumber}>
+      {grupoSeleccionado?.cantidad ?? 0} clientes
+    </Text>
+  </Text>
+</View>
         </View>
 
         {/* PROGRAMACIÓN */}
