@@ -28,8 +28,7 @@ export default function LoginScreen() {
     const correoCliente = "demo@cafilovers.com";
     const passwordCliente = "Cafi1234";
 
-    const correoEmpleado = "empleado@cafilovers.com";
-    const passwordEmpleado = "Empleado123";
+    
 
     // NUEVO ACCESO ADMINISTRADOR
     const correoAdmin = "admin@cafilovers.com";
@@ -46,22 +45,19 @@ export default function LoginScreen() {
     }
 
     // ACCESO CLIENTE
-    if (
-      correoIngresado === correoCliente &&
-      password === passwordCliente
-    ) {
-      router.replace("/(tabs)");
-      return;
-    }
+   // ACCESO CUENTA DE SUCURSAL
+const correoSucursal = "sucursal@cafilovers.com";
+const passwordSucursal = "Sucursal123";
 
-    // ACCESO EMPLEADO
-    if (
-      correoIngresado === correoEmpleado &&
-      password === passwordEmpleado
-    ) {
-      router.replace("/(employee)");
-      return;
-    }
+if (
+  correoIngresado === correoSucursal &&
+  password === passwordSucursal
+) {
+  router.replace("/(employee)/seleccionar-empleado");
+  return;
+}
+
+    
 
     // ACCESO ADMINISTRADOR
     if (
