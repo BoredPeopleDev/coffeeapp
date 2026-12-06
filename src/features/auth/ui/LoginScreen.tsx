@@ -144,7 +144,7 @@ export default function LoginScreen() {
           {/* VOLVER */}
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.replace("/welcome")}
+            onPress={() => router.replace("/(tabs)")}
           >
             <Text style={styles.backText}>← Volver al inicio</Text>
           </TouchableOpacity>

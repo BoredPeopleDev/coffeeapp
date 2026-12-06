@@ -9,17 +9,17 @@ import HomeHeader from "./HomeHeader";
 import LocationCard from "./LocationCard";
 
 export default function HomeScreen() {
-  const { user } = useAuth();
+  const { user, isGuest, isClient } = useAuth();
 
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.container}>
           {/* Encabezado */}
-          <HomeHeader nombre={user?.nombre} />
+          <HomeHeader nombre={user?.nombre} isGuest={isGuest} />
 
           {/* Tarjeta de fidelización */}
-          <LoyaltyCard />
+          <LoyaltyCard isClient={isClient} />
 
           {/* Promociones de temporada */}
           <SeasonalPromotions />

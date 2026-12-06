@@ -1,4 +1,4 @@
-import { Coffee, RotateCcw, Snowflake } from "lucide-react-native";
+import { RotateCcw } from "lucide-react-native";
 import { useRef, useState } from "react";
 import {
   Animated,
@@ -10,25 +10,42 @@ import {
   View,
 } from "react-native";
 
-export default function LoyaltyCard() {
+import ClientLoyaltyContent from "./ClientLoyaltyContent";
+import GuestLoyaltyContent from "./GuestLoyaltyContent";
+
+interface LoyaltyCardProps {
+  isClient: boolean;
+}
+
+export default function LoyaltyCard({ isClient }: LoyaltyCardProps) {
+  // Datos provisionales hasta conectar el backend.
   const totalSellos = 8;
   const sellosActuales = 3;
 
   const [volteada, setVolteada] = useState(false);
+  const [animando, setAnimando] = useState(false);
 
   const giro = useRef(new Animated.Value(0)).current;
 
   const voltearTarjeta = () => {
+    if (animando) return;
+
     const destino = volteada ? 0 : 180;
+
+    setAnimando(true);
 
     Animated.timing(giro, {
       toValue: destino,
       duration: 650,
       easing: Easing.inOut(Easing.ease),
       useNativeDriver: true,
-    }).start();
+    }).start(({ finished }) => {
+      if (finished) {
+        setVolteada(!volteada);
+      }
 
-    setVolteada(!volteada);
+      setAnimando(false);
+    });
   };
 
   const giroImagen = giro.interpolate({
@@ -36,16 +53,21 @@ export default function LoyaltyCard() {
     outputRange: ["0deg", "180deg"],
   });
 
-  const giroSellos = giro.interpolate({
+  const giroContenido = giro.interpolate({
     inputRange: [0, 180],
     outputRange: ["180deg", "360deg"],
   });
 
   return (
-    <Pressable onPress={voltearTarjeta}>
+    <View>
       <View style={styles.cardContainer}>
-        {/* PRIMERA CARA: LOGO NAVIDEÑO */}
+        {/* CARA FRONTAL: IMAGEN NAVIDEÑA */}
         <Animated.View
+          pointerEvents={!volteada && !animando ? "auto" : "none"}
+          accessibilityElementsHidden={volteada || animando}
+          importantForAccessibility={
+            volteada || animando ? "no-hide-descendants" : "auto"
+          }
           style={[
             styles.card,
             styles.front,
@@ -54,68 +76,71 @@ export default function LoyaltyCard() {
             },
           ]}
         >
-          <Image
-            // CORRECCIÓN ARQUITECTÓNICA: 4 niveles hacia atrás desde src/features/loyalty/ui/
-            source={require("../../../../assets/card-navidad.png")}
-            style={styles.backImage}
-            resizeMode="cover"
-          />
+          <Pressable
+            style={styles.frontPressable}
+            onPress={voltearTarjeta}
+            accessibilityRole="button"
+            accessibilityLabel="Voltear tarjeta de fidelización"
+          >
+            <Image
+              source={require("../../../../assets/card-navidad.png")}
+              style={styles.backImage}
+              resizeMode="cover"
+            />
+          </Pressable>
         </Animated.View>
 
-        {/* SEGUNDA CARA: SELLOS */}
+        {/* CARA POSTERIOR: CONTENIDO DINÁMICO */}
         <Animated.View
+          pointerEvents={volteada && !animando ? "auto" : "none"}
+          accessibilityElementsHidden={!volteada || animando}
+          importantForAccessibility={
+            !volteada || animando ? "no-hide-descendants" : "auto"
+          }
           style={[
             styles.card,
-            styles.stampsCard,
+            styles.contentCard,
             {
-              transform: [{ perspective: 1000 }, { rotateY: giroSellos }],
+              transform: [{ perspective: 1000 }, { rotateY: giroContenido }],
             },
           ]}
         >
-          <View style={styles.header}>
-            <View>
-              <Text style={styles.brand}>CAFILOVERS</Text>
-              <Text style={styles.title}>Tu próxima recompensa</Text>
-            </View>
-            <Coffee color="#E8D5C4" size={38} />
-          </View>
-
-          <Text style={styles.progress}>
-            {sellosActuales} de {totalSellos} sellos
-          </Text>
-
-          <View style={styles.stampsContainer}>
-            {Array.from({ length: totalSellos }).map((_, index) => {
-              const completado = index < sellosActuales;
-
-              return (
-                <View
-                  key={index}
-                  style={[styles.stamp, completado && styles.stampCompleted]}
-                >
-                  {completado ? (
-                    <Snowflake color="#FFFFFF" size={23} />
-                  ) : (
-                    <Text style={styles.stampNumber}>{index + 1}</Text>
-                  )}
-                </View>
-              );
-            })}
-          </View>
-
-          <Text style={styles.message}>¡Sigue acumulando visitas!</Text>
+          {isClient ? (
+            <Pressable
+              style={styles.clientContent}
+              onPress={voltearTarjeta}
+              accessibilityRole="button"
+              accessibilityLabel="Volver a la tarjeta navideña"
+            >
+              <ClientLoyaltyContent
+                totalSellos={totalSellos}
+                sellosActuales={sellosActuales}
+              />
+            </Pressable>
+          ) : (
+            <GuestLoyaltyContent />
+          )}
         </Animated.View>
       </View>
 
-      <View style={styles.flipHint}>
+      {/* CONTROL PARA VOLTEAR LA TARJETA */}
+      <Pressable
+        style={styles.flipHint}
+        onPress={voltearTarjeta}
+        disabled={animando}
+        accessibilityRole="button"
+      >
         <RotateCcw color="#A77B59" size={15} />
+
         <Text style={styles.hintText}>
           {volteada
             ? "Toca para ver tu tarjeta navideña"
-            : "Toca para descubrir tus sellos"}
+            : isClient
+              ? "Toca para descubrir tus sellos"
+              : "Toca para descubrir tus beneficios"}
         </Text>
-      </View>
-    </Pressable>
+      </Pressable>
+    </View>
   );
 }
 
@@ -135,62 +160,19 @@ const styles = StyleSheet.create({
   front: {
     backgroundColor: "#075337",
   },
+  frontPressable: {
+    flex: 1,
+  },
   backImage: {
     width: "100%",
     height: "100%",
   },
-  stampsCard: {
+  contentCard: {
     backgroundColor: "#075337",
     padding: 24,
   },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  brand: {
-    color: "#E8D5C4",
-    fontSize: 12,
-    fontWeight: "bold",
-    letterSpacing: 3,
-    marginBottom: 8,
-  },
-  title: {
-    color: "#FFFFFF",
-    fontSize: 21,
-    fontWeight: "bold",
-  },
-  progress: {
-    color: "#E8D5C4",
-    fontSize: 16,
-    marginTop: 28,
-    marginBottom: 18,
-  },
-  stampsContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  stamp: {
-    width: 39,
-    height: 39,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: "#E8D5C4",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stampCompleted: {
-    backgroundColor: "#ff0000",
-    borderColor: "#ff6f00",
-  },
-  stampNumber: {
-    color: "#FFFFFF",
-    fontSize: 14,
-  },
-  message: {
-    color: "#E8D5C4",
-    fontSize: 14,
-    marginTop: 24,
+  clientContent: {
+    flex: 1,
   },
   flipHint: {
     flexDirection: "row",

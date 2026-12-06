@@ -17,4 +17,11 @@ export interface AuthResponse {
   nombre: string;
   correo: string;
   rol: UserRole;
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
+}
+
+export interface AuthSession extends AuthResponse {
+  expiresAt: number;
 }

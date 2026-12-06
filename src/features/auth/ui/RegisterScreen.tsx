@@ -1,16 +1,16 @@
 import { useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 import { LinearGradient } from "expo-linear-gradient";
@@ -19,7 +19,7 @@ import { useAuth } from "../hooks/useAuth";
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { register, loading, error } = useAuth();
+  const { register, loading, error, getRouteByRole } = useAuth();
 
   const [nombre, setNombre] = useState("");
   const [correo, setCorreo] = useState("");
@@ -40,9 +40,10 @@ export default function RegisterScreen() {
         [
           {
             text: "Continuar",
-            onPress: () => router.replace("/login"),
+            onPress: () => router.replace(getRouteByRole(result.rol)),
           },
         ],
+        { cancelable: false },
       );
     }
   };
@@ -168,7 +169,7 @@ export default function RegisterScreen() {
           {/* VOLVER */}
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.replace("/welcome")}
+            onPress={() => router.replace("/(tabs)")}
           >
             <Text style={styles.backText}>← Volver al inicio</Text>
           </TouchableOpacity>

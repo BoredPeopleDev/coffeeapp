@@ -3,9 +3,10 @@ import { StyleSheet, Text, View } from "react-native";
 
 interface HomeHeaderProps {
   nombre?: string;
+  isGuest: boolean;
 }
 
-export default function HomeHeader({ nombre }: HomeHeaderProps) {
+export default function HomeHeader({ nombre, isGuest }: HomeHeaderProps) {
   const primerNombre = nombre?.trim().split(" ")[0] || "Cofilover";
 
   return (
@@ -18,7 +19,11 @@ export default function HomeHeader({ nombre }: HomeHeaderProps) {
       <View style={styles.content}>
         <View>
           <Text style={styles.greeting}>¡Hola, {primerNombre}!</Text>
-          <Text style={styles.subtitle}>Qué gusto tenerte de vuelta</Text>
+          <Text style={styles.subtitle}>
+            {isGuest
+              ? "¡Bienvenido a CofiLovers!"
+              : "Qué gusto tenerte de vuelta"}
+          </Text>
         </View>
 
         <View style={styles.avatar}>
