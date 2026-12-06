@@ -1,96 +1,46 @@
-
-import React, { useState } from "react";
+import { useState } from "react";
 import {
-  View,
-  Text,
-  ScrollView,
-  TextInput,
-  StyleSheet,
-  Pressable,
-  StatusBar,
   Alert,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
+import { router } from "expo-router";
 import {
   ArrowLeft,
-  Users,
+  History,
   Plus,
   Search,
   Store,
   TrendingUp,
-  History,
   UserPlus,
+  Users,
   X,
 } from "lucide-react-native";
-
-import { router } from "expo-router";
+import {
+  Grupo,
+  useGrupos,
+} from "../../src/features/admin/context/GruposContext";
 
 // ==========================================
 // TIPO DE GRUPO
 // ==========================================
 
-type Grupo = {
-  id: string;
-  nombre: string;
-  descripcion: string;
-  tipo: string;
-  cantidad: number;
-  habilitado: boolean;
-};
-
 // ==========================================
 // GRUPOS INICIALES
 // ==========================================
-
-const gruposIniciales: Grupo[] = [
-  {
-    id: "1",
-    nombre: "Todos los clientes",
-    descripcion: "Clientes activos de CAFILOVERS",
-    tipo: "General",
-    cantidad: 856,
-    habilitado: true,
-  },
-  {
-    id: "2",
-    nombre: "Clientes frecuentes",
-    descripcion: "Clientes con visitas recurrentes",
-    tipo: "Frecuencia",
-    cantidad: 320,
-    habilitado: true,
-  },
-  {
-    id: "3",
-    nombre: "Clientes inactivos",
-    descripcion: "Clientes sin visitas recientes",
-    tipo: "Inactividad",
-    cantidad: 125,
-    habilitado: true,
-  },
-  {
-    id: "4",
-    nombre: "Sucursal principal",
-    descripcion: "Clientes de la sucursal principal",
-    tipo: "Sucursal",
-    cantidad: 480,
-    habilitado: true,
-  },
-  {
-    id: "5",
-    nombre: "Segunda sucursal",
-    descripcion: "Clientes de la segunda sucursal",
-    tipo: "Sucursal",
-    cantidad: 376,
-    habilitado: true,
-  },
-];
 
 // ==========================================
 // PANTALLA PRINCIPAL
 // ==========================================
 
 export default function GruposDifusionScreen() {
-  const [grupos, setGrupos] = useState<Grupo[]>(gruposIniciales);
+  const { grupos, agregarGrupo, cambiarEstadoGrupo, quitarGrupo } = useGrupos();
   const [busqueda, setBusqueda] = useState("");
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [nombre, setNombre] = useState("");
@@ -101,7 +51,7 @@ export default function GruposDifusionScreen() {
   // ==========================================
 
   const gruposFiltrados = grupos.filter((grupo) =>
-    grupo.nombre.toLowerCase().includes(busqueda.toLowerCase())
+    grupo.nombre.toLowerCase().includes(busqueda.toLowerCase()),
   );
 
   // ==========================================
@@ -123,7 +73,7 @@ export default function GruposDifusionScreen() {
       habilitado: true,
     };
 
-    setGrupos((actuales) => [...actuales, nuevoGrupo]);
+    agregarGrupo(nuevoGrupo);
 
     setNombre("");
     setDescripcion("");
@@ -131,23 +81,13 @@ export default function GruposDifusionScreen() {
 
     Alert.alert(
       "Grupo creado",
-      "El grupo se agregó correctamente a la demostración."
+      "El grupo se agregó correctamente a la demostración.",
     );
   };
 
   // ==========================================
   // HABILITAR / DESHABILITAR GRUPO
   // ==========================================
-
-  const cambiarEstadoGrupo = (id: string) => {
-    setGrupos((actuales) =>
-      actuales.map((grupo) =>
-        grupo.id === id
-          ? { ...grupo, habilitado: !grupo.habilitado }
-          : grupo
-      )
-    );
-  };
 
   // ==========================================
   // MOSTRAR DETALLE
@@ -158,7 +98,7 @@ export default function GruposDifusionScreen() {
       grupo.nombre,
       `${grupo.descripcion}\n\nTipo: ${grupo.tipo}\nClientes estimados: ${grupo.cantidad}\nEstado: ${
         grupo.habilitado ? "Activo" : "Deshabilitado"
-      }\n\nLa asignación de clientes se conectará posteriormente con la base de datos.`
+      }\n\nLa asignación de clientes se conectará posteriormente con la base de datos.`,
     );
   };
 
@@ -172,29 +112,22 @@ export default function GruposDifusionScreen() {
     if (!grupo || grupo.tipo !== "Personalizado") {
       Alert.alert(
         "No disponible",
-        "Los grupos predeterminados no se pueden eliminar."
+        "Los grupos predeterminados no se pueden eliminar.",
       );
       return;
     }
 
-    Alert.alert(
-      "Eliminar grupo",
-      `¿Deseas eliminar "${grupo.nombre}"?`,
-      [
-        {
-          text: "Cancelar",
-          style: "cancel",
-        },
-        {
-          text: "Eliminar",
-          style: "destructive",
-          onPress: () =>
-            setGrupos((actuales) =>
-              actuales.filter((item) => item.id !== id)
-            ),
-        },
-      ]
-    );
+    Alert.alert("Eliminar grupo", `¿Deseas eliminar "${grupo.nombre}"?`, [
+      {
+        text: "Cancelar",
+        style: "cancel",
+      },
+      {
+        text: "Eliminar",
+        style: "destructive",
+        onPress: () => quitarGrupo(id),
+      },
+    ]);
   };
 
   // ==========================================
@@ -231,10 +164,7 @@ export default function GruposDifusionScreen() {
         {/* ENCABEZADO */}
 
         <View style={styles.header}>
-          <Pressable
-            style={styles.backButton}
-            onPress={() => router.back()}
-          >
+          <Pressable style={styles.backButton} onPress={() => router.back()}>
             <ArrowLeft color="#FFFFFF" size={22} />
           </Pressable>
 
@@ -242,16 +172,13 @@ export default function GruposDifusionScreen() {
             <Users color="#F5EBDD" size={25} />
           </View>
 
-          <Text style={styles.headerSubtitle}>
-            PANEL ADMINISTRATIVO
-          </Text>
+          <Text style={styles.headerSubtitle}>PANEL ADMINISTRATIVO</Text>
 
-          <Text style={styles.headerTitle}>
-            Grupos de difusión
-          </Text>
+          <Text style={styles.headerTitle}>Grupos de difusión</Text>
 
           <Text style={styles.headerDescription}>
-            Organiza a tus clientes y dirige tus promociones al público correcto.
+            Organiza a tus clientes y dirige tus promociones al público
+            correcto.
           </Text>
         </View>
 
@@ -261,28 +188,19 @@ export default function GruposDifusionScreen() {
           <View style={styles.statCard}>
             <Users color="#80583D" size={22} />
 
-            <Text style={styles.statValue}>
-              {grupos.length}
-            </Text>
+            <Text style={styles.statValue}>{grupos.length}</Text>
 
-            <Text style={styles.statLabel}>
-              Grupos registrados
-            </Text>
+            <Text style={styles.statLabel}>Grupos registrados</Text>
           </View>
 
           <View style={styles.statCard}>
             <UserPlus color="#80583D" size={22} />
 
             <Text style={styles.statValue}>
-              {grupos.reduce(
-                (total, grupo) => total + grupo.cantidad,
-                0
-              )}
+              {grupos.reduce((total, grupo) => total + grupo.cantidad, 0)}
             </Text>
 
-            <Text style={styles.statLabel}>
-              Suma de clientes estimados
-            </Text>
+            <Text style={styles.statLabel}>Suma de clientes estimados</Text>
           </View>
         </View>
 
@@ -314,9 +232,7 @@ export default function GruposDifusionScreen() {
         >
           <Plus color="#FFFFFF" size={21} />
 
-          <Text style={styles.createButtonText}>
-            Crear grupo personalizado
-          </Text>
+          <Text style={styles.createButtonText}>Crear grupo personalizado</Text>
         </Pressable>
 
         {/* FORMULARIO */}
@@ -324,20 +240,14 @@ export default function GruposDifusionScreen() {
         {mostrarFormulario && (
           <View style={styles.formCard}>
             <View style={styles.formHeader}>
-              <Text style={styles.formTitle}>
-                Nuevo grupo
-              </Text>
+              <Text style={styles.formTitle}>Nuevo grupo</Text>
 
-              <Pressable
-                onPress={() => setMostrarFormulario(false)}
-              >
+              <Pressable onPress={() => setMostrarFormulario(false)}>
                 <X color="#80583D" size={21} />
               </Pressable>
             </View>
 
-            <Text style={styles.inputLabel}>
-              Nombre del grupo
-            </Text>
+            <Text style={styles.inputLabel}>Nombre del grupo</Text>
 
             <TextInput
               style={styles.input}
@@ -348,9 +258,7 @@ export default function GruposDifusionScreen() {
               maxLength={45}
             />
 
-            <Text style={styles.inputLabel}>
-              Descripción
-            </Text>
+            <Text style={styles.inputLabel}>Descripción</Text>
 
             <TextInput
               style={[styles.input, styles.descriptionInput]}
@@ -363,16 +271,12 @@ export default function GruposDifusionScreen() {
             />
 
             <Text style={styles.demoNotice}>
-              La selección automática de clientes se habilitará al conectar la base de datos.
+              La selección automática de clientes se habilitará al conectar la
+              base de datos.
             </Text>
 
-            <Pressable
-              style={styles.saveButton}
-              onPress={crearGrupo}
-            >
-              <Text style={styles.saveButtonText}>
-                Guardar grupo
-              </Text>
+            <Pressable style={styles.saveButton} onPress={crearGrupo}>
+              <Text style={styles.saveButtonText}>Guardar grupo</Text>
             </Pressable>
           </View>
         )}
@@ -380,9 +284,7 @@ export default function GruposDifusionScreen() {
         {/* LISTADO DE GRUPOS */}
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Grupos disponibles
-          </Text>
+          <Text style={styles.sectionTitle}>Grupos disponibles</Text>
 
           <Text style={styles.sectionCount}>
             {gruposFiltrados.length} grupos
@@ -394,9 +296,7 @@ export default function GruposDifusionScreen() {
             <View style={styles.emptyState}>
               <Users color="#B5A393" size={35} />
 
-              <Text style={styles.emptyTitle}>
-                No encontramos grupos
-              </Text>
+              <Text style={styles.emptyTitle}>No encontramos grupos</Text>
 
               <Text style={styles.emptyDescription}>
                 Intenta con otro nombre de búsqueda.
@@ -411,8 +311,7 @@ export default function GruposDifusionScreen() {
                   key={grupo.id}
                   style={[
                     styles.groupRow,
-                    index === gruposFiltrados.length - 1 &&
-                      styles.lastGroupRow,
+                    index === gruposFiltrados.length - 1 && styles.lastGroupRow,
                   ]}
                 >
                   {/* INFORMACIÓN DEL GRUPO */}
@@ -426,17 +325,13 @@ export default function GruposDifusionScreen() {
                     </View>
 
                     <View style={styles.groupInfo}>
-                      <Text style={styles.groupName}>
-                        {grupo.nombre}
-                      </Text>
+                      <Text style={styles.groupName}>{grupo.nombre}</Text>
 
                       <Text style={styles.groupDescription}>
                         {grupo.descripcion}
                       </Text>
 
-                      <Text style={styles.groupType}>
-                        {grupo.tipo}
-                      </Text>
+                      <Text style={styles.groupType}>{grupo.tipo}</Text>
 
                       <Text
                         style={[
@@ -453,13 +348,9 @@ export default function GruposDifusionScreen() {
                     </View>
 
                     <View style={styles.groupCountContainer}>
-                      <Text style={styles.groupCount}>
-                        {grupo.cantidad}
-                      </Text>
+                      <Text style={styles.groupCount}>{grupo.cantidad}</Text>
 
-                      <Text style={styles.groupCountLabel}>
-                        clientes
-                      </Text>
+                      <Text style={styles.groupCountLabel}>clientes</Text>
                     </View>
                   </Pressable>
 
@@ -483,9 +374,7 @@ export default function GruposDifusionScreen() {
                             : styles.enableButtonText,
                         ]}
                       >
-                        {grupo.habilitado
-                          ? "Deshabilitar"
-                          : "Habilitar"}
+                        {grupo.habilitado ? "Deshabilitar" : "Habilitar"}
                       </Text>
                     </Pressable>
 
@@ -512,13 +401,12 @@ export default function GruposDifusionScreen() {
           <Users color="#80583D" size={20} />
 
           <Text style={styles.footerDescription}>
-            Los grupos personalizados se guardan únicamente durante esta sesión de demostración. La segmentación real se conectará con PostgreSQL.
+            Los grupos personalizados se guardan únicamente durante esta sesión
+            de demostración. La segmentación real se conectará con PostgreSQL.
           </Text>
         </View>
 
-        <Text style={styles.footer}>
-          CAFILOVERS · GRUPOS DE DIFUSIÓN
-        </Text>
+        <Text style={styles.footer}>CAFILOVERS · GRUPOS DE DIFUSIÓN</Text>
       </ScrollView>
     </View>
   );

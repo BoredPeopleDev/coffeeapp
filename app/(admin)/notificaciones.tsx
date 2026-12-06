@@ -9,7 +9,7 @@ import {
   StatusBar,
   Alert,
 } from "react-native";
-
+import { useGrupos } from "../../src/features/admin/context/GruposContext";
 import {
   BellRing,
   Send,
@@ -39,32 +39,6 @@ const campaigns = [
   },
 ];
 
-const groups = [
-  {
-    name: "Todos los clientes",
-    description: "Clientes activos con permiso para promociones",
-    icon: Users,
-    count: "856",
-  },
-  {
-    name: "Clientes frecuentes",
-    description: "Clientes con visitas recurrentes",
-    icon: TrendingUp,
-    count: "320",
-  },
-  {
-    name: "Clientes inactivos",
-    description: "Clientes sin visitas recientes",
-    icon: History,
-    count: "125",
-  },
-  {
-    name: "Clientes por sucursal",
-    description: "Segmentación por cafetería",
-    icon: Megaphone,
-    count: "2 grupos",
-  },
-];
 
 export default function NotificacionesScreen() {
   const mostrarAviso = (seccion: string) => {
@@ -73,7 +47,20 @@ export default function NotificacionesScreen() {
       "Esta sección la construiremos en el siguiente paso. Por ahora estamos trabajando con datos de demostración."
     );
   };
+const { grupos } = useGrupos();
 
+const obtenerIconoGrupo = (tipo: string) => {
+  switch (tipo) {
+    case "Frecuencia":
+      return TrendingUp;
+    case "Inactividad":
+      return History;
+    case "Sucursal":
+      return Megaphone;
+    default:
+      return Users;
+  }
+};
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
@@ -217,45 +204,53 @@ export default function NotificacionesScreen() {
         </View>
 
         {/* GRUPOS */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Grupos disponibles
-          </Text>
-          <Text style={styles.sectionLink}>
-            {groups.length} grupos
-          </Text>
+        {/* GRUPOS */}
+<View style={styles.sectionHeader}>
+  <Text style={styles.sectionTitle}>
+    Grupos disponibles
+  </Text>
+  <Text style={styles.sectionLink}>
+    {grupos.length} grupos
+  </Text>
+</View>
+
+<View style={styles.groupsContainer}>
+  {grupos.map((group) => {
+    const Icon = obtenerIconoGrupo(group.tipo);
+
+    return (
+      <Pressable
+        key={group.id}
+        style={styles.groupRow}
+        onPress={() => mostrarAviso(group.nombre)}
+      >
+        <View style={styles.groupIcon}>
+          <Icon color="#80583D" size={21} />
         </View>
 
-        <View style={styles.groupsContainer}>
-          {groups.map((group) => {
-            const Icon = group.icon;
+        <View style={styles.groupInfo}>
+          <Text style={styles.groupName}>
+            {group.nombre}
+          </Text>
 
-            return (
-              <Pressable
-                key={group.name}
-                style={styles.groupRow}
-                onPress={() => mostrarAviso(group.name)}
-              >
-                <View style={styles.groupIcon}>
-                  <Icon color="#80583D" size={21} />
-                </View>
+          <Text style={styles.groupDescription}>
+            {group.descripcion}
+          </Text>
 
-                <View style={styles.groupInfo}>
-                  <Text style={styles.groupName}>
-                    {group.name}
-                  </Text>
-                  <Text style={styles.groupDescription}>
-                    {group.description}
-                  </Text>
-                </View>
-
-                <Text style={styles.groupCount}>
-                  {group.count}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {!group.habilitado && (
+            <Text style={{ color: "#B45B50", fontSize: 10, marginTop: 4 }}>
+              Grupo deshabilitado
+            </Text>
+          )}
         </View>
+
+        <Text style={styles.groupCount}>
+          {group.cantidad}
+        </Text>
+      </Pressable>
+    );
+  })}
+</View>
 
         {/* CAMPAÑAS RECIENTES */}
         <View style={styles.sectionHeader}>

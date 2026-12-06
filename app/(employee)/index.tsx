@@ -9,8 +9,9 @@ import {
   useWindowDimensions,
   Alert,
 } from "react-native";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import {
-  User,
+  UserRound,
   LogOut,
   ScanQrCode,
   Coffee,
@@ -18,37 +19,46 @@ import {
   CakeSlice,
   Sandwich,
   ChevronRight,
-  Snowflake,
+  Gift,
+  Plus,
 } from "lucide-react-native";
 
 const products = [
   {
     id: "1",
     name: "Cheesecake de zarzamora",
-    description: "Postre destacado de la semana",
+    description: "Recomienda este delicioso postre",
     icon: CakeSlice,
     color: "#F2DFD5",
   },
   {
     id: "2",
     name: "Baguette",
-    description: "Nuestra recomendación semanal",
+    description: "Producto recomendado de la semana",
     icon: Sandwich,
     color: "#EADFC8",
   },
   {
     id: "3",
     name: "Café del mes",
-    description: "Bolsa de café envasado",
+    description: "Impulsa su venta con los clientes",
     icon: ShoppingBag,
     color: "#DCC9B8",
   },
 ];
 
 export default function EmployeeScreen() {
-  const { width } = useWindowDimensions();
+  const router = useRouter();
+  const { empleado } = useLocalSearchParams<{
+    empleado?: string;
+  }>();
 
+  const { width } = useWindowDimensions();
   const isTablet = width >= 700;
+
+  const nombreEmpleado = Array.isArray(empleado)
+    ? empleado[0]
+    : empleado || "Empleado";
 
   const handleScan = () => {
     Alert.alert(
@@ -60,7 +70,20 @@ export default function EmployeeScreen() {
   const handleLogout = () => {
     Alert.alert(
       "Cerrar sesión",
-      "La función de cierre de sesión se conectará posteriormente."
+      "¿Deseas salir de tu sesión de empleado?",
+      [
+        {
+          text: "Cancelar",
+          style: "cancel",
+        },
+        {
+          text: "Cerrar sesión",
+          style: "destructive",
+          onPress: () => {
+            router.replace("/(employee)/seleccionar-empleado");
+          },
+        },
+      ]
     );
   };
 
@@ -72,26 +95,11 @@ export default function EmployeeScreen() {
     >
       {/* ENCABEZADO */}
       <View style={styles.header}>
-        <Snowflake
-          color="#A8E8FF"
-          size={22}
-          style={styles.snowflake}
-        />
-
         <View style={styles.headerTop}>
-          <Text style={styles.logo}>CAFILOVERS</Text>
-          <Coffee color="#FFFFFF" size={25} />
-        </View>
-
-        <View style={styles.headerContent}>
-          <View style={styles.avatar}>
-            <User color="#FFFFFF" size={25} />
-          </View>
-
-          <View style={styles.employeeInfo}>
-            <Text style={styles.greeting}>¡Hola, empleado!</Text>
-            <Text style={styles.subtitle}>
-              Bienvenido a tu espacio de trabajo
+          <View>
+            <Text style={styles.logo}>CAFILOVERS</Text>
+            <Text style={styles.headerLabel}>
+              PANEL DE EMPLEADO
             </Text>
           </View>
 
@@ -102,63 +110,53 @@ export default function EmployeeScreen() {
             <LogOut color="#FFFFFF" size={21} />
           </Pressable>
         </View>
+
+        <View style={styles.headerContent}>
+          <View style={styles.avatar}>
+            <UserRound color="#174B32" size={25} />
+          </View>
+
+          <View style={styles.employeeInfo}>
+            <Text style={styles.greeting}>
+              ¡Hola, {nombreEmpleado}! 👋
+            </Text>
+            <Text style={styles.subtitle}>
+              ¡Vamos a vender! Estas son las prioridades de la semana.
+            </Text>
+          </View>
+        </View>
       </View>
 
-      {/* CONTENIDO PRINCIPAL */}
-      <View
-        style={[
-          styles.mainContent,
-          isTablet && styles.tabletContent,
-        ]}
-      >
-        {/* ESCÁNER */}
-        <View
-          style={[
-            styles.scannerSection,
-            isTablet && styles.scannerTablet,
-          ]}
-        >
-          <Text style={styles.sectionTitle}>
-            Atención al cliente
-          </Text>
+      <View style={styles.mainContent}>
+        {/* ESCÁNER QR */}
+        <View style={styles.scannerCard}>
+          <View style={styles.scannerHeading}>
+            <ScanQrCode color="#FFFFFF" size={28} />
+            <Text style={styles.scannerHeadingText}>
+              REGISTRAR VISITA
+            </Text>
+          </View>
 
-          <Text style={styles.sectionDescription}>
-            Escanea el código QR del cliente para registrar su visita.
+          <Text style={styles.scannerDescription}>
+            Escanea el código QR del cliente para registrar sus sellos
+            de fidelización.
           </Text>
 
           <Pressable
-            style={styles.scannerCard}
+            style={styles.scanButton}
             onPress={handleScan}
           >
-            <View style={styles.scannerIcon}>
-              <ScanQrCode color="#FFFFFF" size={65} />
-            </View>
-
-            <Text style={styles.scannerTitle}>
-              Escanear código QR
+            <ScanQrCode color="#174B32" size={21} />
+            <Text style={styles.scanButtonText}>
+              ESCANEAR CÓDIGO QR
             </Text>
-
-            <Text style={styles.scannerDescription}>
-              Registra los sellos de fidelización
-            </Text>
-
-            <View style={styles.scanButton}>
-              <Text style={styles.scanButtonText}>
-                Abrir escáner
-              </Text>
-              <ChevronRight color="#FFFFFF" size={19} />
-            </View>
+            <ChevronRight color="#174B32" size={20} />
           </Pressable>
         </View>
 
         {/* PRODUCTOS DE LA SEMANA */}
-        <View
-          style={[
-            styles.productsSection,
-            isTablet && styles.productsTablet,
-          ]}
-        >
-          <View style={styles.productsHeader}>
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
             <View>
               <Text style={styles.sectionTitle}>
                 Productos de la semana
@@ -167,44 +165,112 @@ export default function EmployeeScreen() {
                 ¡Recomiéndalos a nuestros clientes!
               </Text>
             </View>
+
+            <Coffee color="#A8754F" size={25} />
           </View>
 
-          {products.map((product) => {
-            const ProductIcon = product.icon;
+          <View style={isTablet && styles.productGrid}>
+            {products.map((product) => {
+              const ProductIcon = product.icon;
 
-            return (
-              <View
-                key={product.id}
-                style={styles.productCard}
-              >
+              return (
                 <View
+                  key={product.id}
                   style={[
-                    styles.productImage,
-                    { backgroundColor: product.color },
+                    styles.productCard,
+                    isTablet && styles.productCardTablet,
                   ]}
                 >
-                  <ProductIcon
-                    color="#69452F"
-                    size={38}
-                  />
+                  <View
+                    style={[
+                      styles.productImage,
+                      { backgroundColor: product.color },
+                    ]}
+                  >
+                    <ProductIcon
+                      color="#69452F"
+                      size={38}
+                    />
+                  </View>
+
+                  <View style={styles.productInfo}>
+                    <Text style={styles.productName}>
+                      {product.name}
+                    </Text>
+
+                    <Text style={styles.productDescription}>
+                      {product.description}
+                    </Text>
+
+                    <Text style={styles.productLabel}>
+                      PRODUCTO DESTACADO
+                    </Text>
+                  </View>
                 </View>
+              );
+            })}
+          </View>
+        </View>
 
-                <View style={styles.productInfo}>
-                  <Text style={styles.productName}>
-                    {product.name}
-                  </Text>
+        {/* PROMOCIONES */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View>
+              <Text style={styles.sectionTitle}>
+                Promociones vigentes
+              </Text>
+              <Text style={styles.sectionDescription}>
+                Ofertas que puedes ofrecer a los clientes.
+              </Text>
+            </View>
 
-                  <Text style={styles.productDescription}>
-                    {product.description}
-                  </Text>
+            <Gift color="#A8754F" size={25} />
+          </View>
 
-                  <Text style={styles.productLabel}>
-                    PRODUCTO DESTACADO
-                  </Text>
+          <View style={styles.promotionCard}>
+            <View style={styles.promotionBadge}>
+              <Gift color="#FFFFFF" size={14} />
+              <Text style={styles.promotionBadgeText}>
+                PROMOCIÓN DESTACADA
+              </Text>
+            </View>
+
+            <Text style={styles.promotionTitle}>
+              ¡Combo por $100!
+            </Text>
+
+            <View style={styles.promotionItems}>
+              <View style={styles.promotionProduct}>
+                <View style={styles.promotionIcon}>
+                  <Coffee color="#69452F" size={34} />
                 </View>
+                <Text style={styles.promotionItemText}>
+                  2 cafés
+                </Text>
               </View>
-            );
-          })}
+
+              <Plus color="#FFFFFF" size={25} />
+
+              <View style={styles.promotionProduct}>
+                <View style={styles.promotionIcon}>
+                  <CakeSlice color="#69452F" size={34} />
+                </View>
+                <Text style={styles.promotionItemText}>
+                  1 postre
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.promotionDivider} />
+
+            <Text style={styles.promotionPrice}>
+              2 cafés + 1 postre
+            </Text>
+
+            <Text style={styles.promotionMessage}>
+              Invita al cliente a aprovechar esta promoción.
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -218,7 +284,7 @@ export default function EmployeeScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F8F4EE",
+    backgroundColor: "#F5F1E9",
   },
 
   container: {
@@ -226,13 +292,12 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    backgroundColor: "#B51F2B",
+    backgroundColor: "#174B32",
     paddingHorizontal: 22,
-    paddingTop: 35,
+    paddingTop: 45,
     paddingBottom: 28,
     borderBottomLeftRadius: 25,
     borderBottomRightRadius: 25,
-    overflow: "hidden",
   },
 
   headerTop: {
@@ -244,9 +309,22 @@ const styles = StyleSheet.create({
 
   logo: {
     color: "#FFFFFF",
-    fontSize: 21,
+    fontSize: 22,
     fontWeight: "bold",
     letterSpacing: 2,
+  },
+
+  headerLabel: {
+    color: "#D5E8DB",
+    fontSize: 10,
+    letterSpacing: 1.5,
+    marginTop: 4,
+  },
+
+  logoutButton: {
+    backgroundColor: "#286443",
+    padding: 11,
+    borderRadius: 12,
   },
 
   headerContent: {
@@ -255,7 +333,7 @@ const styles = StyleSheet.create({
   },
 
   avatar: {
-    backgroundColor: "#8E1722",
+    backgroundColor: "#E3EDE5",
     width: 48,
     height: 48,
     borderRadius: 24,
@@ -265,29 +343,20 @@ const styles = StyleSheet.create({
 
   employeeInfo: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 13,
   },
 
   greeting: {
     color: "#FFFFFF",
-    fontSize: 21,
+    fontSize: 20,
     fontWeight: "bold",
   },
 
   subtitle: {
-    color: "#F8E7E7",
+    color: "#D5E8DB",
     fontSize: 12,
-    marginTop: 4,
-  },
-
-  logoutButton: {
-    padding: 10,
-  },
-
-  snowflake: {
-    position: "absolute",
-    right: 75,
-    top: 65,
+    marginTop: 5,
+    lineHeight: 18,
   },
 
   mainContent: {
@@ -295,92 +364,80 @@ const styles = StyleSheet.create({
     paddingTop: 25,
   },
 
-  tabletContent: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 25,
-  },
-
-  scannerSection: {
+  scannerCard: {
+    backgroundColor: "#174B32",
+    borderRadius: 22,
+    padding: 21,
     marginBottom: 28,
   },
 
-  scannerTablet: {
-    flex: 1,
-    marginBottom: 0,
+  scannerHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
   },
 
-  productsSection: {
+  scannerHeadingText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "bold",
+    letterSpacing: 0.5,
+  },
+
+  scannerDescription: {
+    color: "#E1EEE4",
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 12,
+    marginBottom: 20,
+  },
+
+  scanButton: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 13,
+    paddingVertical: 15,
+    paddingHorizontal: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+  },
+
+  scanButtonText: {
+    color: "#174B32",
+    fontWeight: "bold",
+    fontSize: 13,
+    flex: 1,
+    textAlign: "center",
+  },
+
+  section: {
+    marginBottom: 28,
+  },
+
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 15,
   },
 
-  productsTablet: {
-    flex: 1,
-  },
-
   sectionTitle: {
-    color: "#38251D",
+    color: "#30271F",
     fontSize: 19,
     fontWeight: "bold",
   },
 
   sectionDescription: {
-    color: "#8A7669",
-    fontSize: 13,
-    marginTop: 5,
-    marginBottom: 16,
-  },
-
-  scannerCard: {
-    backgroundColor: "#3B241B",
-    borderRadius: 22,
-    padding: 25,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 260,
-  },
-
-  scannerIcon: {
-    width: 105,
-    height: 105,
-    borderRadius: 22,
-    backgroundColor: "#68432F",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 17,
-  },
-
-  scannerTitle: {
-    color: "#FFFFFF",
-    fontSize: 20,
-    fontWeight: "bold",
-  },
-
-  scannerDescription: {
-    color: "#E6D5C9",
+    color: "#806B5D",
     fontSize: 12,
-    marginTop: 7,
+    marginTop: 5,
   },
 
-  scanButton: {
+  productGrid: {
     flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#B51F2B",
-    paddingVertical: 12,
-    paddingHorizontal: 22,
-    borderRadius: 25,
-    marginTop: 20,
-  },
-
-  scanButtonText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "bold",
-    marginRight: 5,
-  },
-
-  productsHeader: {
-    marginBottom: 5,
+    flexWrap: "wrap",
+    justifyContent: "space-between",
   },
 
   productCard: {
@@ -393,9 +450,13 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
 
+  productCardTablet: {
+    width: "48.5%",
+  },
+
   productImage: {
-    width: 85,
-    height: 85,
+    width: 76,
+    height: 76,
     borderRadius: 13,
     justifyContent: "center",
     alignItems: "center",
@@ -408,7 +469,7 @@ const styles = StyleSheet.create({
 
   productName: {
     color: "#38251D",
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "bold",
   },
 
@@ -426,10 +487,88 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
+  promotionCard: {
+    backgroundColor: "#B51F2B",
+    borderRadius: 22,
+    padding: 20,
+  },
+
+  promotionBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(255,255,255,0.18)",
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 20,
+    gap: 6,
+  },
+
+  promotionBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "bold",
+  },
+
+  promotionTitle: {
+    color: "#FFFFFF",
+    fontSize: 27,
+    fontWeight: "bold",
+    marginTop: 17,
+  },
+
+  promotionItems: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 17,
+    marginTop: 20,
+  },
+
+  promotionProduct: {
+    alignItems: "center",
+    gap: 8,
+  },
+
+  promotionIcon: {
+    width: 70,
+    height: 70,
+    backgroundColor: "#F5F1E9",
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  promotionItemText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "bold",
+  },
+
+  promotionDivider: {
+    height: 1,
+    backgroundColor: "rgba(255,255,255,0.35)",
+    marginVertical: 18,
+  },
+
+  promotionPrice: {
+    color: "#FFFFFF",
+    fontSize: 19,
+    fontWeight: "bold",
+    textAlign: "center",
+  },
+
+  promotionMessage: {
+    color: "#FBE7E7",
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: 7,
+  },
+
   footer: {
     textAlign: "center",
     color: "#A89588",
     fontSize: 11,
-    marginTop: 15,
+    marginTop: 5,
   },
 });
