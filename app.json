@@ -11,10 +11,10 @@
       "icon": "./assets/logo-navidad.png"
     },
     "android": {
-    "adaptiveIcon": {
-  "backgroundColor": "#E6F4FE",
-  "foregroundImage": "./assets/logo-navidad.png"
-},
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/logo-navidad.png"
+      },
       "predictiveBackGestureEnabled": false,
       "package": "com.lilgarcia.cafiapp"
     },
@@ -24,14 +24,15 @@
     },
     "plugins": [
       "expo-router",
-    [
-  "expo-splash-screen",
-  {
-    "backgroundColor": "#208AEF",
-    "image": "./assets/logo-navidad.png",
-    "imageWidth": 76
-  }
-]
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#208AEF",
+          "image": "./assets/logo-navidad.png",
+          "imageWidth": 76
+        }
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

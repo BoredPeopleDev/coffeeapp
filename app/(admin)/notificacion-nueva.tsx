@@ -1,49 +1,45 @@
-
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  TextInput,
-  StyleSheet,
-  Pressable,
-  StatusBar,
-  Alert,
-} from "react-native";
-import { useGrupos } from "../../src/features/admin/context/GruposContext";
 import {
   ArrowLeft,
   BellRing,
-  Users,
-  Send,
   CalendarClock,
+  CheckCircle2,
   Eye,
   Megaphone,
-  CheckCircle2,
+  Send,
+  Users,
 } from "lucide-react-native";
+import { useState } from "react";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useGrupos } from "../../src/features/admin/context/GruposContext";
 
 import { router } from "expo-router";
-
 
 export default function NotificacionNuevaScreen() {
   const [titulo, setTitulo] = useState("");
   const [mensaje, setMensaje] = useState("");
-  
+
   const [tipoEnvio, setTipoEnvio] = useState<"Ahora" | "Programar">("Ahora");
   const [fecha, setFecha] = useState("");
   const [hora, setHora] = useState("");
 
- const { grupos } = useGrupos();
+  const { grupos } = useGrupos();
 
-const [grupoId, setGrupoId] = useState("1");
+  const [grupoId, setGrupoId] = useState("1");
 
-const gruposDisponibles = grupos.filter(
-  (item) => item.habilitado
-);
+  const gruposDisponibles = grupos.filter((item) => item.habilitado);
 
-const grupoSeleccionado =
-  gruposDisponibles.find((item) => item.id === grupoId) ??
-  gruposDisponibles[0];
+  const grupoSeleccionado =
+    gruposDisponibles.find((item) => item.id === grupoId) ??
+    gruposDisponibles[0];
 
   const validarFormulario = () => {
     if (!titulo.trim()) {
@@ -59,7 +55,7 @@ const grupoSeleccionado =
     if (tipoEnvio === "Programar" && (!fecha.trim() || !hora.trim())) {
       Alert.alert(
         "Faltan datos",
-        "Indica la fecha y hora para programar la notificación."
+        "Indica la fecha y hora para programar la notificación.",
       );
       return false;
     }
@@ -69,20 +65,18 @@ const grupoSeleccionado =
 
   const mostrarVistaPrevia = () => {
     if (!grupoSeleccionado) {
-  Alert.alert(
-    "Sin grupos disponibles",
-    "Necesitas tener al menos un grupo habilitado para crear una campaña."
-  );
-  return false;
-}
+      Alert.alert(
+        "Sin grupos disponibles",
+        "Necesitas tener al menos un grupo habilitado para crear una campaña.",
+      );
+      return false;
+    }
     Alert.alert(
       "Vista previa de la notificación",
       `${titulo}\n\n${mensaje}\n\nDestinatarios: ${grupoSeleccionado.nombre}\nEnvío: ${
-        tipoEnvio === "Ahora"
-          ? "Inmediato"
-          : `${fecha} a las ${hora}`
+        tipoEnvio === "Ahora" ? "Inmediato" : `${fecha} a las ${hora}`
       }`,
-      [{ text: "Cerrar" }]
+      [{ text: "Cerrar" }],
     );
   };
 
@@ -97,7 +91,7 @@ const grupoSeleccionado =
           text: "Volver a notificaciones",
           onPress: () => router.back(),
         },
-      ]
+      ],
     );
   };
 
@@ -111,10 +105,7 @@ const grupoSeleccionado =
       >
         {/* ENCABEZADO */}
         <View style={styles.header}>
-          <Pressable
-            style={styles.backButton}
-            onPress={() => router.back()}
-          >
+          <Pressable style={styles.backButton} onPress={() => router.back()}>
             <ArrowLeft color="#FFFFFF" size={22} />
           </Pressable>
 
@@ -122,13 +113,9 @@ const grupoSeleccionado =
             <BellRing color="#F5EBDD" size={25} />
           </View>
 
-          <Text style={styles.headerSubtitle}>
-            PANEL ADMINISTRATIVO
-          </Text>
+          <Text style={styles.headerSubtitle}>PANEL ADMINISTRATIVO</Text>
 
-          <Text style={styles.headerTitle}>
-            Crear notificación
-          </Text>
+          <Text style={styles.headerTitle}>Crear notificación</Text>
 
           <Text style={styles.headerDescription}>
             Diseña una campaña y comunícate con tus clientes.
@@ -146,9 +133,7 @@ const grupoSeleccionado =
 
         {/* CONTENIDO */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Contenido de la notificación
-          </Text>
+          <Text style={styles.sectionTitle}>Contenido de la notificación</Text>
           <Text style={styles.stepLabel}>01</Text>
         </View>
 
@@ -188,18 +173,14 @@ const grupoSeleccionado =
 
         {/* DESTINATARIOS */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Seleccionar destinatarios
-          </Text>
+          <Text style={styles.sectionTitle}>Seleccionar destinatarios</Text>
           <Text style={styles.stepLabel}>02</Text>
         </View>
 
         <View style={styles.card}>
           <View style={styles.recipientHeader}>
             <Users color="#80583D" size={21} />
-            <Text style={styles.recipientTitle}>
-              Grupos de difusión
-            </Text>
+            <Text style={styles.recipientTitle}>Grupos de difusión</Text>
           </View>
 
           <Text style={styles.helperText}>
@@ -207,69 +188,60 @@ const grupoSeleccionado =
           </Text>
 
           {gruposDisponibles.map((item) => {
-  const seleccionado = grupoSeleccionado?.id === item.id;
+            const seleccionado = grupoSeleccionado?.id === item.id;
 
-  return (
-    <Pressable
-      key={item.id}
-      style={[
-        styles.groupOption,
-        seleccionado && styles.groupOptionSelected,
-      ]}
-      onPress={() => setGrupoId(item.id)}
-    >
-      <View style={styles.groupOptionInfo}>
-        <Text
-          style={[
-            styles.groupName,
-            seleccionado && styles.groupNameSelected,
-          ]}
-        >
-          {item.nombre}
-        </Text>
+            return (
+              <Pressable
+                key={item.id}
+                style={[
+                  styles.groupOption,
+                  seleccionado && styles.groupOptionSelected,
+                ]}
+                onPress={() => setGrupoId(item.id)}
+              >
+                <View style={styles.groupOptionInfo}>
+                  <Text
+                    style={[
+                      styles.groupName,
+                      seleccionado && styles.groupNameSelected,
+                    ]}
+                  >
+                    {item.nombre}
+                  </Text>
 
-        <Text style={styles.groupDescription}>
-          {item.descripcion}
-        </Text>
-      </View>
+                  <Text style={styles.groupDescription}>
+                    {item.descripcion}
+                  </Text>
+                </View>
 
-      <View style={styles.groupRight}>
-        <Text style={styles.groupCount}>
-          {item.cantidad}
-        </Text>
+                <View style={styles.groupRight}>
+                  <Text style={styles.groupCount}>{item.cantidad}</Text>
 
-        <View
-          style={[
-            styles.radio,
-            seleccionado && styles.radioSelected,
-          ]}
-        >
-          {seleccionado && (
-            <View style={styles.radioInner} />
-          )}
-        </View>
-      </View>
-    </Pressable>
-  );
-})}
+                  <View
+                    style={[styles.radio, seleccionado && styles.radioSelected]}
+                  >
+                    {seleccionado && <View style={styles.radioInner} />}
+                  </View>
+                </View>
+              </Pressable>
+            );
+          })}
 
           <View style={styles.recipientSummary}>
-  <Users color="#80583D" size={18} />
+            <Users color="#80583D" size={18} />
 
-  <Text style={styles.recipientSummaryText}>
-    Destinatarios estimados:{" "}
-    <Text style={styles.recipientSummaryNumber}>
-      {grupoSeleccionado?.cantidad ?? 0} clientes
-    </Text>
-  </Text>
-</View>
+            <Text style={styles.recipientSummaryText}>
+              Destinatarios estimados:{" "}
+              <Text style={styles.recipientSummaryNumber}>
+                {grupoSeleccionado?.cantidad ?? 0} clientes
+              </Text>
+            </Text>
+          </View>
         </View>
 
         {/* PROGRAMACIÓN */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Configuración del envío
-          </Text>
+          <Text style={styles.sectionTitle}>Configuración del envío</Text>
           <Text style={styles.stepLabel}>03</Text>
         </View>
 
@@ -286,9 +258,7 @@ const grupoSeleccionado =
             </View>
 
             <View style={styles.deliveryInfo}>
-              <Text style={styles.deliveryTitle}>
-                Enviar ahora
-              </Text>
+              <Text style={styles.deliveryTitle}>Enviar ahora</Text>
               <Text style={styles.deliveryDescription}>
                 Envío inmediato cuando se habilite el servicio.
               </Text>
@@ -300,9 +270,7 @@ const grupoSeleccionado =
                 tipoEnvio === "Ahora" && styles.radioSelected,
               ]}
             >
-              {tipoEnvio === "Ahora" && (
-                <View style={styles.radioInner} />
-              )}
+              {tipoEnvio === "Ahora" && <View style={styles.radioInner} />}
             </View>
           </Pressable>
 
@@ -318,9 +286,7 @@ const grupoSeleccionado =
             </View>
 
             <View style={styles.deliveryInfo}>
-              <Text style={styles.deliveryTitle}>
-                Programar envío
-              </Text>
+              <Text style={styles.deliveryTitle}>Programar envío</Text>
               <Text style={styles.deliveryDescription}>
                 Selecciona cuándo deseas enviar la campaña.
               </Text>
@@ -332,9 +298,7 @@ const grupoSeleccionado =
                 tipoEnvio === "Programar" && styles.radioSelected,
               ]}
             >
-              {tipoEnvio === "Programar" && (
-                <View style={styles.radioInner} />
-              )}
+              {tipoEnvio === "Programar" && <View style={styles.radioInner} />}
             </View>
           </Pressable>
 
@@ -368,9 +332,7 @@ const grupoSeleccionado =
 
         {/* VISTA PREVIA */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            Vista previa
-          </Text>
+          <Text style={styles.sectionTitle}>Vista previa</Text>
           <Eye color="#80583D" size={19} />
         </View>
 
@@ -381,12 +343,8 @@ const grupoSeleccionado =
             </View>
 
             <View style={styles.previewBrand}>
-              <Text style={styles.previewBrandName}>
-                CAFILOVERS
-              </Text>
-              <Text style={styles.previewTime}>
-                Notificación de promoción
-              </Text>
+              <Text style={styles.previewBrandName}>CAFILOVERS</Text>
+              <Text style={styles.previewTime}>Notificación de promoción</Text>
             </View>
           </View>
 
@@ -395,29 +353,20 @@ const grupoSeleccionado =
           </Text>
 
           <Text style={styles.previewMessage}>
-            {mensaje.trim() || "Aquí aparecerá el mensaje que recibirán tus clientes."}
+            {mensaje.trim() ||
+              "Aquí aparecerá el mensaje que recibirán tus clientes."}
           </Text>
 
-          <Text style={styles.previewFooter}>
-            CAFIVER · CAFILOVERS
-          </Text>
+          <Text style={styles.previewFooter}>CAFIVER · CAFILOVERS</Text>
         </View>
 
         {/* ACCIONES */}
-        <Pressable
-          style={styles.previewButton}
-          onPress={mostrarVistaPrevia}
-        >
+        <Pressable style={styles.previewButton} onPress={mostrarVistaPrevia}>
           <Eye color="#80583D" size={19} />
-          <Text style={styles.previewButtonText}>
-            Revisar campaña
-          </Text>
+          <Text style={styles.previewButtonText}>Revisar campaña</Text>
         </Pressable>
 
-        <Pressable
-          style={styles.submitButton}
-          onPress={guardarCampana}
-        >
+        <Pressable style={styles.submitButton} onPress={guardarCampana}>
           <CheckCircle2 color="#FFFFFF" size={20} />
           <Text style={styles.submitButtonText}>
             {tipoEnvio === "Ahora"
@@ -426,9 +375,7 @@ const grupoSeleccionado =
           </Text>
         </Pressable>
 
-        <Text style={styles.footer}>
-          CAFILOVERS · CAMPAÑAS DE DEMOSTRACIÓN
-        </Text>
+        <Text style={styles.footer}>CAFILOVERS · CAMPAÑAS DE DEMOSTRACIÓN</Text>
       </ScrollView>
     </View>
   );
