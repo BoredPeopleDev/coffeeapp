@@ -1,7 +1,15 @@
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  RefreshControl,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { useAuth } from "../../auth/hooks/useAuth";
 import LoyaltyCard from "../../loyalty/ui/LoyaltyCard";
+import { useProfile } from "../../profile/hooks/useProfile";
 import PromotionCard from "../../promotions/ui/PromotionCard";
 import SeasonalPromotions from "../../promotions/ui/SeasonalPromotions";
 import ClientsOfMonth from "./ClientesOfMonth";
@@ -11,12 +19,32 @@ import LocationCard from "./LocationCard";
 export default function HomeScreen() {
   const { user, isGuest, isClient } = useAuth();
 
+  const { profile, loading, refreshProfile } = useProfile();
+
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          isClient ? (
+            <RefreshControl
+              refreshing={loading}
+              onRefresh={() => {
+                void refreshProfile();
+              }}
+              colors={["#075337"]}
+              tintColor="#075337"
+            />
+          ) : undefined
+        }
+      >
         <View style={styles.container}>
           {/* Encabezado */}
-          <HomeHeader nombre={user?.nombre} isGuest={isGuest} />
+          <HomeHeader
+            nombre={profile?.nombre ?? user?.nombre}
+            isGuest={isGuest}
+          />
 
           {/* Tarjeta de fidelización */}
           <LoyaltyCard isClient={isClient} />

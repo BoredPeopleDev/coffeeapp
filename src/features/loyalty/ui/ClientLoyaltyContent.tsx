@@ -4,11 +4,13 @@ import { StyleSheet, Text, View } from "react-native";
 interface ClientLoyaltyContentProps {
   totalSellos: number;
   sellosActuales: number;
+  puntosAcumulados: number;
 }
 
 export default function ClientLoyaltyContent({
   totalSellos,
   sellosActuales,
+  puntosAcumulados,
 }: ClientLoyaltyContentProps) {
   return (
     <View style={styles.container}>
@@ -21,9 +23,13 @@ export default function ClientLoyaltyContent({
         <Coffee color="#E8D5C4" size={38} />
       </View>
 
-      <Text style={styles.progress}>
-        {sellosActuales} de {totalSellos} sellos
-      </Text>
+      <View style={styles.progressRow}>
+        <Text style={styles.progress}>
+          {sellosActuales} de {totalSellos} sellos
+        </Text>
+
+        <Text style={styles.points}>{puntosAcumulados} pts</Text>
+      </View>
 
       <View style={styles.stampsContainer}>
         {Array.from({ length: totalSellos }).map((_, index) => {
@@ -46,8 +52,10 @@ export default function ClientLoyaltyContent({
 
       <Text style={styles.message}>
         {sellosActuales >= totalSellos
-          ? "¡Tu recompensa te espera!"
-          : "¡Sigue acumulando visitas!"}
+          ? "¡Has alcanzado la meta de sellos!"
+          : sellosActuales === 0
+            ? "¡Comienza a acumular visitas!"
+            : "¡Sigue acumulando visitas!"}
       </Text>
     </View>
   );
@@ -79,11 +87,22 @@ const styles = StyleSheet.create({
     fontSize: 21,
     fontWeight: "bold",
   },
+  progressRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 4,
+    marginVertical: 10,
+  },
   progress: {
     color: "#E8D5C4",
     fontSize: 16,
-    marginTop: 12,
-    marginBottom: 12,
+  },
+  points: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "bold",
   },
   stampsContainer: {
     flexDirection: "row",

@@ -1,22 +1,31 @@
-import { QrCode, ShieldCheck } from "lucide-react-native";
+import { QrCode, RefreshCw, ShieldCheck } from "lucide-react-native";
 import {
-    ActivityIndicator,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 
 import SectionHeader from "../../../components/common/SectionHeader";
 import { useAuth } from "../../auth/hooks/useAuth";
 import GuestAccessView from "../../auth/ui/GuestAccessView";
+import { useProfile } from "../../profile/hooks/useProfile";
 
 export default function QRScreen() {
-  const { user, isClient, isInitializing } = useAuth();
+  const { isClient, isInitializing } = useAuth();
 
-  // Código provisional, únicamente para demostración.
-  const codigoCliente = "CAFILOVERS-CLIENTE-001";
+  const { profile, loading, error, refreshProfile } = useProfile();
+
+  const codigoCliente = profile?.codigoQr;
+
+  const codigoQrValido =
+    typeof codigoCliente === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      codigoCliente,
+    );
 
   if (isInitializing) {
     return (
@@ -43,6 +52,37 @@ export default function QRScreen() {
           title="¡Cada visita cuenta!"
           description="Inicia sesión o crea una cuenta para obtener tu código QR personal, acumular sellos y disfrutar de grandes recompensas."
         />
+      ) : loading ? (
+        <View style={styles.statusCard}>
+          <ActivityIndicator size="large" color="#075337" />
+
+          <Text style={styles.statusTitle}>Obteniendo tu código QR</Text>
+
+          <Text style={styles.statusDescription}>
+            Estamos consultando tu información.
+          </Text>
+        </View>
+      ) : error || !profile || !codigoQrValido || !codigoCliente ? (
+        <View style={styles.statusCard}>
+          <QrCode color="#A77B59" size={40} />
+
+          <Text style={styles.statusTitle}>Código QR no disponible</Text>
+
+          <Text style={styles.statusDescription}>
+            {error || "No fue posible obtener tu código QR personal."}
+          </Text>
+
+          <Pressable
+            style={styles.retryButton}
+            onPress={() => {
+              void refreshProfile();
+            }}
+          >
+            <RefreshCw color="#FFFFFF" size={18} />
+
+            <Text style={styles.retryButtonText}>Reintentar</Text>
+          </Pressable>
+        </View>
       ) : (
         <>
           <View style={styles.qrCard}>
@@ -52,7 +92,7 @@ export default function QRScreen() {
 
             <Text style={styles.cardTitle}>Tu identificación CofiLovers</Text>
 
-            <Text style={styles.cardSubtitle}>{user?.nombre}</Text>
+            <Text style={styles.cardSubtitle}>{profile.nombre}</Text>
 
             <View style={styles.qrContainer}>
               <QRCode
@@ -63,10 +103,9 @@ export default function QRScreen() {
               />
             </View>
 
-            <Text style={styles.code}>{codigoCliente}</Text>
-
             <Text style={styles.instruction}>
-              Código de demostración. Todavía no es válido para acumular sellos.
+              Presenta este código al realizar tu compra para acumular sellos y
+              disfrutar de tus beneficios.
             </Text>
           </View>
 
@@ -77,8 +116,9 @@ export default function QRScreen() {
               <Text style={styles.securityTitle}>Identificación personal</Text>
 
               <Text style={styles.securityDescription}>
-                Este es un QR de demostración. La validación real se realizará
-                desde nuestro servidor.
+                Este código está asociado a tu cuenta de CofiLovers. Preséntalo
+                al personal de la cafetería y evita compartirlo con otras
+                personas.
               </Text>
             </View>
           </View>
@@ -135,19 +175,11 @@ const styles = StyleSheet.create({
     borderColor: "#EFEAE5",
     borderRadius: 15,
   },
-  code: {
-    color: "#A77B59",
-    fontSize: 12,
-    fontWeight: "bold",
-    marginTop: 18,
-    letterSpacing: 1,
-    textAlign: "center",
-  },
   instruction: {
     color: "#8C8178",
     fontSize: 13,
     textAlign: "center",
-    marginTop: 15,
+    marginTop: 20,
     lineHeight: 20,
   },
   security: {
@@ -171,5 +203,40 @@ const styles = StyleSheet.create({
     color: "#8C8178",
     fontSize: 12,
     lineHeight: 18,
+  },
+  statusCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 25,
+    padding: 30,
+    alignItems: "center",
+    gap: 15,
+  },
+  statusTitle: {
+    color: "#38251D",
+    fontSize: 18,
+    fontWeight: "bold",
+    textAlign: "center",
+  },
+  statusDescription: {
+    color: "#8C8178",
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: "center",
+  },
+  retryButton: {
+    backgroundColor: "#075337",
+    borderRadius: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 25,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    marginTop: 8,
+  },
+  retryButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "bold",
+    fontSize: 14,
   },
 });

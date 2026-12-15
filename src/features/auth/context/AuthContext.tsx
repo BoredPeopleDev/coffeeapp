@@ -1,18 +1,18 @@
-import {
-  createContext,
-  ReactNode,
-  useCallback,
-  useEffect,
-  useState,
-} from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
+
+import type { ReactNode } from "react";
+
 import { AppState } from "react-native";
 
 import { authApi } from "../api/authApi";
-import { IAuthService } from "../services/IAuthService";
+import type { IAuthService } from "../services/IAuthService";
 import { sessionStorage } from "../services/sessionStorage";
 
-import {
+import type {
+  AbrirTurnoResponse,
+  AuthOperationalSession,
   AuthSession,
+  AuthSessionResponse,
   LoginRequest,
   RegisterRequest,
 } from "../types/auth.types";
@@ -33,7 +33,16 @@ interface AuthContextValue {
     confirmPassword: string,
   ) => Promise<AuthSession | null>;
 
+  replaceWithOperationalSession: (
+    data: AbrirTurnoResponse,
+    expectedManagerToken: string,
+  ) => Promise<AuthOperationalSession>;
+
   logout: () => Promise<void>;
+
+  invalidateOperationalSession: (
+    expectedSession: AuthOperationalSession,
+  ) => Promise<boolean>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
@@ -48,31 +57,116 @@ export function AuthProvider({
   service = authApi,
 }: AuthProviderProps) {
   const [user, setUser] = useState<AuthSession | null>(null);
+
   const [loading, setLoading] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
 
   const [isInitializing, setIsInitializing] = useState(true);
 
+  // Referencias para controlar operaciones simultáneas.
+  const userRef = useRef<AuthSession | null>(null);
+
+  const initializingRef = useRef(true);
+
+  const operationRef = useRef(false);
+
+  const sessionVersionRef = useRef(0);
+
+  // Cola para serializar las operaciones de SecureStore.
+  const storageQueueRef = useRef<Promise<void>>(Promise.resolve());
+
   const isAuthenticated = user !== null && user.expiresAt > Date.now();
+
+  // Actualizar el usuario de manera consistente.
+  const updateUser = useCallback((session: AuthSession | null) => {
+    userRef.current = session;
+    setUser(session);
+  }, []);
+
+  // Ejecutar operaciones de almacenamiento en orden.
+  const enqueueStorage = useCallback(
+    <T,>(operation: () => Promise<T>): Promise<T> => {
+      const result = storageQueueRef.current.then(operation);
+
+      storageQueueRef.current = result.then(
+        () => undefined,
+        () => undefined,
+      );
+
+      return result;
+    },
+    [],
+  );
+
+  // Comenzar una operación de autenticación.
+  const beginOperation = (): number => {
+    if (initializingRef.current || operationRef.current) {
+      throw new Error("Hay una operación de autenticación en proceso.");
+    }
+
+    operationRef.current = true;
+
+    const version = ++sessionVersionRef.current;
+
+    setLoading(true);
+    setError(null);
+
+    return version;
+  };
+
+  // Finalizar únicamente la operación correspondiente.
+  const finishOperation = (version: number) => {
+    if (sessionVersionRef.current === version) {
+      operationRef.current = false;
+      setLoading(false);
+    }
+  };
+
+  // Guardar una sesión y actualizar el contexto.
+  const persistSession = async (
+    data: AuthSessionResponse,
+    version: number,
+  ): Promise<AuthSession> => {
+    return enqueueStorage(async () => {
+      if (sessionVersionRef.current !== version) {
+        throw new Error("La operación de autenticación fue cancelada.");
+      }
+
+      const session = await sessionStorage.save(data);
+
+      if (sessionVersionRef.current !== version) {
+        throw new Error("La sesión cambió durante la autenticación.");
+      }
+
+      updateUser(session);
+
+      return session;
+    });
+  };
 
   // Restaurar la sesión al iniciar la aplicación.
   useEffect(() => {
     let active = true;
 
+    const version = sessionVersionRef.current;
+
     const restoreSession = async () => {
       try {
-        const session = await sessionStorage.get();
+        const session = await enqueueStorage(() => sessionStorage.get());
 
-        if (active) {
-          setUser(session);
+        if (active && sessionVersionRef.current === version) {
+          updateUser(session);
         }
       } catch {
-        if (active) {
-          setUser(null);
+        if (active && sessionVersionRef.current === version) {
+          updateUser(null);
+
           setError("No se pudo recuperar la sesión.");
         }
       } finally {
         if (active) {
+          initializingRef.current = false;
           setIsInitializing(false);
         }
       }
@@ -83,19 +177,48 @@ export function AuthProvider({
     return () => {
       active = false;
     };
-  }, []);
+  }, [enqueueStorage, updateUser]);
 
   // Cerrar sesión y eliminar el almacenamiento local.
   const logout = useCallback(async (): Promise<void> => {
-    setUser(null);
+    const version = ++sessionVersionRef.current;
+
+    operationRef.current = true;
+
+    setLoading(true);
     setError(null);
 
+    updateUser(null);
+
     try {
-      await sessionStorage.clear();
+      await enqueueStorage(() => sessionStorage.clear());
     } catch {
-      setError("No se pudo eliminar la sesión almacenada.");
+      if (sessionVersionRef.current === version) {
+        setError("No se pudo eliminar la sesión almacenada.");
+      }
+    } finally {
+      if (sessionVersionRef.current === version) {
+        operationRef.current = false;
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [enqueueStorage, updateUser]);
+
+  // Invalidar únicamente la instancia operativa que originó la consulta.
+  const invalidateOperationalSession = useCallback(
+    async (expectedSession: AuthOperationalSession): Promise<boolean> => {
+      const current = userRef.current;
+
+      if (current !== expectedSession || current.tipoSesion !== "OPERATIVA") {
+        return false;
+      }
+
+      // logout actualiza userRef sincrónicamente antes del primer await.
+      await logout();
+      return true;
+    },
+    [logout],
+  );
 
   // Controlar la expiración de la sesión.
   useEffect(() => {
@@ -104,7 +227,9 @@ export function AuthProvider({
     }
 
     const checkExpiration = () => {
-      if (user.expiresAt <= Date.now()) {
+      // Evitar que un temporizador anterior
+      // cierre una sesión recién sustituida.
+      if (userRef.current === user && user.expiresAt <= Date.now()) {
         void logout();
       }
     };
@@ -112,7 +237,7 @@ export function AuthProvider({
     const remainingTime = user.expiresAt - Date.now();
 
     if (remainingTime <= 0) {
-      void logout();
+      checkExpiration();
       return;
     }
 
@@ -130,7 +255,7 @@ export function AuthProvider({
     };
   }, [user, logout]);
 
-  // Inicio de sesión.
+  // Inicio de sesión tradicional.
   const login = async (
     credentials: LoginRequest,
   ): Promise<AuthSession | null> => {
@@ -138,11 +263,17 @@ export function AuthProvider({
 
     if (!correoLimpio || !credentials.password.trim()) {
       setError("Por favor ingresa tu correo y contraseña.");
+
       return null;
     }
 
-    setLoading(true);
-    setError(null);
+    let version: number;
+
+    try {
+      version = beginOperation();
+    } catch {
+      return null;
+    }
 
     try {
       const data = await service.login({
@@ -150,19 +281,17 @@ export function AuthProvider({
         password: credentials.password,
       });
 
-      const session = await sessionStorage.save(data);
-
-      setUser(session);
-
-      return session;
+      return await persistSession(data, version);
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "No se pudo iniciar sesión.",
-      );
+      if (sessionVersionRef.current === version) {
+        setError(
+          err instanceof Error ? err.message : "No se pudo iniciar sesión.",
+        );
+      }
 
       return null;
     } finally {
-      setLoading(false);
+      finishOperation(version);
     }
   };
 
@@ -172,32 +301,42 @@ export function AuthProvider({
     confirmPassword: string,
   ): Promise<AuthSession | null> => {
     const nombreLimpio = payload.nombre.trim();
+
     const correoLimpio = payload.correo.trim().toLowerCase();
 
     const passwordLimpio = payload.password.trim();
 
     if (!nombreLimpio || !correoLimpio || !passwordLimpio || !confirmPassword) {
       setError("Por favor, completa todos los campos.");
+
       return null;
     }
 
     if (!EMAIL_REGEX.test(correoLimpio)) {
       setError("Ingresa un correo electrónico válido.");
+
       return null;
     }
 
     if (passwordLimpio.length < 8) {
       setError("Tu contraseña debe tener al menos 8 caracteres.");
+
       return null;
     }
 
     if (payload.password !== confirmPassword) {
       setError("Las contraseñas no coinciden.");
+
       return null;
     }
 
-    setLoading(true);
-    setError(null);
+    let version: number;
+
+    try {
+      version = beginOperation();
+    } catch {
+      return null;
+    }
 
     try {
       const data = await service.register({
@@ -206,21 +345,71 @@ export function AuthProvider({
         password: payload.password,
       });
 
-      const session = await sessionStorage.save(data);
-
-      setUser(session);
-
-      return session;
+      return await persistSession(data, version);
     } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "No se pudo completar el registro.",
-      );
+      if (sessionVersionRef.current === version) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo completar el registro.",
+        );
+      }
 
       return null;
     } finally {
-      setLoading(false);
+      finishOperation(version);
+    }
+  };
+
+  // Sustituir la sesión del gerente
+  // por la sesión operativa del empleado.
+  const replaceWithOperationalSession = async (
+    data: AbrirTurnoResponse,
+    expectedManagerToken: string,
+  ): Promise<AuthOperationalSession> => {
+    const currentSession = userRef.current;
+
+    if (
+      !currentSession ||
+      currentSession.rol !== "GERENTE" ||
+      currentSession.tipoSesion !== "NORMAL" ||
+      currentSession.expiresAt <= Date.now() ||
+      currentSession.accessToken !== expectedManagerToken
+    ) {
+      throw new Error("La sesión original del gerente ya no está disponible.");
+    }
+
+    if (
+      !data ||
+      data.rol !== "EMPLEADO" ||
+      data.tipoSesion !== "OPERATIVA" ||
+      data.accessToken === currentSession.accessToken
+    ) {
+      throw new Error(
+        "La respuesta no corresponde a una sesión operativa válida.",
+      );
+    }
+
+    const version = beginOperation();
+
+    try {
+      const session = await persistSession(data, version);
+
+      if (session.tipoSesion !== "OPERATIVA") {
+        throw new Error("No se pudo establecer la sesión operativa.");
+      }
+
+      return session;
+    } catch (err: unknown) {
+      if (sessionVersionRef.current === version) {
+        setError("No se pudo establecer la sesión operativa.");
+      }
+
+      // Propagar el error para que la pantalla
+      // de apertura pueda gestionar la recuperación.
+      throw err;
+    } finally {
+      finishOperation(version);
     }
   };
 
@@ -234,7 +423,9 @@ export function AuthProvider({
         isAuthenticated,
         login,
         register,
+        replaceWithOperationalSession,
         logout,
+        invalidateOperationalSession,
       }}
     >
       {children}

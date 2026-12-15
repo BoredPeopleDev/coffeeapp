@@ -1,6 +1,7 @@
-import { RotateCcw } from "lucide-react-native";
+import { RefreshCw, RotateCcw } from "lucide-react-native";
 import { useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   Easing,
   Image,
@@ -10,6 +11,7 @@ import {
   View,
 } from "react-native";
 
+import { useProfile } from "../../profile/hooks/useProfile";
 import ClientLoyaltyContent from "./ClientLoyaltyContent";
 import GuestLoyaltyContent from "./GuestLoyaltyContent";
 
@@ -18,9 +20,16 @@ interface LoyaltyCardProps {
 }
 
 export default function LoyaltyCard({ isClient }: LoyaltyCardProps) {
-  // Datos provisionales hasta conectar el backend.
-  const totalSellos = 8;
-  const sellosActuales = 3;
+  const { profile, loading, error, refreshProfile } = useProfile();
+
+  const datosValidos =
+    profile !== null &&
+    Number.isSafeInteger(profile.sellosActuales) &&
+    profile.sellosActuales >= 0 &&
+    Number.isSafeInteger(profile.sellosMeta) &&
+    profile.sellosMeta > 0 &&
+    Number.isSafeInteger(profile.puntosAcumulados) &&
+    profile.puntosAcumulados >= 0;
 
   const [volteada, setVolteada] = useState(false);
   const [animando, setAnimando] = useState(false);
@@ -106,17 +115,51 @@ export default function LoyaltyCard({ isClient }: LoyaltyCardProps) {
           ]}
         >
           {isClient ? (
-            <Pressable
-              style={styles.clientContent}
-              onPress={voltearTarjeta}
-              accessibilityRole="button"
-              accessibilityLabel="Volver a la tarjeta navideña"
-            >
-              <ClientLoyaltyContent
-                totalSellos={totalSellos}
-                sellosActuales={sellosActuales}
-              />
-            </Pressable>
+            loading && !profile ? (
+              <View style={styles.statusContent}>
+                <ActivityIndicator size="large" color="#E8D5C4" />
+
+                <Text style={styles.statusTitle}>Consultando tus sellos</Text>
+
+                <Text style={styles.statusDescription}>
+                  Estamos recuperando tu información.
+                </Text>
+              </View>
+            ) : error || !profile || !datosValidos ? (
+              <View style={styles.statusContent}>
+                <Text style={styles.statusTitle}>
+                  Información no disponible
+                </Text>
+
+                <Text style={styles.statusDescription} numberOfLines={3}>
+                  {error || "No fue posible consultar tus beneficios."}
+                </Text>
+
+                <Pressable
+                  style={styles.retryButton}
+                  onPress={() => {
+                    void refreshProfile();
+                  }}
+                >
+                  <RefreshCw color="#075337" size={17} />
+
+                  <Text style={styles.retryButtonText}>Reintentar</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                style={styles.clientContent}
+                onPress={voltearTarjeta}
+                accessibilityRole="button"
+                accessibilityLabel="Volver a la tarjeta navideña"
+              >
+                <ClientLoyaltyContent
+                  totalSellos={profile.sellosMeta}
+                  sellosActuales={profile.sellosActuales}
+                  puntosAcumulados={profile.puntosAcumulados}
+                />
+              </Pressable>
+            )
           ) : (
             <GuestLoyaltyContent />
           )}
@@ -145,6 +188,39 @@ export default function LoyaltyCard({ isClient }: LoyaltyCardProps) {
 }
 
 const styles = StyleSheet.create({
+  statusContent: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 10,
+  },
+  statusTitle: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "bold",
+    textAlign: "center",
+  },
+  statusDescription: {
+    color: "#E8D5C4",
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 19,
+  },
+  retryButton: {
+    backgroundColor: "#E8D5C4",
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 5,
+  },
+  retryButtonText: {
+    color: "#075337",
+    fontWeight: "bold",
+    fontSize: 13,
+  },
   cardContainer: {
     height: 245,
     marginBottom: 5,

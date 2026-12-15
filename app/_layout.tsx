@@ -1,22 +1,54 @@
 import { Stack } from "expo-router";
+
 import { AuthProvider } from "../src/features/auth/context/AuthContext";
+import { useAuth } from "../src/features/auth/hooks/useAuth";
+import { ProfileProvider } from "../src/features/profile/context/ProfileContext";
+
+function RootNavigator() {
+  const { isInitializing, isGuest, isClient, isEmployee, isManager } =
+    useAuth();
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: {
+          backgroundColor: "#F8F4EE",
+        },
+      }}
+    >
+      {/* La ruta raíz siempre debe estar disponible */}
+      <Stack.Screen name="index" />
+
+      {/* Clientes e invitados */}
+      <Stack.Protected guard={!isInitializing && (isGuest || isClient)}>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+
+      {/* Autenticación */}
+      <Stack.Protected guard={!isInitializing && isGuest}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+
+      {/* Empleados */}
+      <Stack.Protected guard={!isInitializing && isEmployee}>
+        <Stack.Screen name="(employee)" />
+      </Stack.Protected>
+
+      {/* Gerentes */}
+      <Stack.Protected guard={!isInitializing && isManager}>
+        <Stack.Screen name="(manager)" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: {
-            backgroundColor: "#F8F4EE",
-          },
-        }}
-      >
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="(employee)" options={{ headerShown: false }} />
-        <Stack.Screen name="(admin)" options={{ headerShown: false }} />
-      </Stack>
+      <ProfileProvider>
+        <RootNavigator />
+      </ProfileProvider>
     </AuthProvider>
   );
 }
