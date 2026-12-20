@@ -1,3 +1,4 @@
+
 import { useRouter } from "expo-router";
 import {
   ChevronRight,
@@ -19,6 +20,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import SectionHeader from "../../../components/common/SectionHeader";
 import { useAuth } from "../../auth/hooks/useAuth";
@@ -33,6 +35,7 @@ const opciones = [
 
 export default function PerfilScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const { user, isClient, isInitializing, logout } = useAuth();
 
@@ -80,7 +83,13 @@ export default function PerfilScreen() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: insets.top + 12,
+          paddingBottom: Math.max(insets.bottom, 20) + 20,
+        },
+      ]}
       showsVerticalScrollIndicator={false}
     >
       <SectionHeader
@@ -115,7 +124,6 @@ export default function PerfilScreen() {
 
             <View style={styles.contactRow}>
               <Mail color="#E8D5C4" size={19} />
-
               <Text style={styles.contactText}>
                 {user?.correo || "Correo no disponible"}
               </Text>
@@ -123,7 +131,6 @@ export default function PerfilScreen() {
 
             <View style={styles.contactRow}>
               <Phone color="#E8D5C4" size={19} />
-
               <Text style={styles.contactText}>Teléfono no disponible</Text>
             </View>
           </View>
@@ -163,7 +170,6 @@ export default function PerfilScreen() {
             onPress={confirmarCerrarSesion}
           >
             <LogOut color="#B45B50" size={21} />
-
             <Text style={styles.logoutText}>Cerrar sesión</Text>
           </Pressable>
         </>
@@ -186,8 +192,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   content: {
-    padding: 22,
-    paddingTop: 35,
+    paddingHorizontal: 22,
     paddingBottom: 40,
   },
   profileCard: {
