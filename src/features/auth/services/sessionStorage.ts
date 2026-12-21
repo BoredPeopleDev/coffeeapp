@@ -9,7 +9,7 @@ import type {
 
 const SESSION_KEY = "cofilovers_auth_session";
 
-const VALID_ROLES = ["ADMIN", "GERENTE", "EMPLEADO", "CLIENTE"];
+const VALID_ROLES = ["ADMIN", "GERENTE", "SUPERVISOR", "EMPLEADO", "CLIENTE"];
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,13 +49,21 @@ function hasValidAuthData(data: Record<string, unknown>): boolean {
 
 // Validar los campos exclusivos de una sesión operativa.
 function hasValidOperationalData(data: Record<string, unknown>): boolean {
+  const aperturaGerente =
+    isPositiveId(data.gerenteId) &&
+    (data.supervisorId === undefined || data.supervisorId === null);
+
+  const aperturaSupervisor =
+    isPositiveId(data.supervisorId) &&
+    (data.gerenteId === undefined || data.gerenteId === null);
+
   return (
     data.tipoSesion === "OPERATIVA" &&
     data.rol === "EMPLEADO" &&
     isPositiveId(data.turnoId) &&
     isPositiveId(data.empleadoId) &&
     isPositiveId(data.sucursalId) &&
-    isPositiveId(data.gerenteId) &&
+    (aperturaGerente || aperturaSupervisor) &&
     typeof data.fechaInicio === "string" &&
     Number.isFinite(Date.parse(data.fechaInicio))
   );
@@ -68,6 +76,7 @@ function hasOperationalFields(data: Record<string, unknown>): boolean {
     "empleadoId",
     "sucursalId",
     "gerenteId",
+    "supervisorId",
     "fechaInicio",
   ].some((field) => field in data);
 }
@@ -109,7 +118,9 @@ function buildSession(data: unknown, expiresAt: number): AuthSession {
       turnoId: data.turnoId as number,
       empleadoId: data.empleadoId as number,
       sucursalId: data.sucursalId as number,
-      gerenteId: data.gerenteId as number,
+      gerenteId: isPositiveId(data.gerenteId) ? data.gerenteId : null,
+
+      supervisorId: isPositiveId(data.supervisorId) ? data.supervisorId : null,
 
       fechaInicio: data.fechaInicio as string,
     };
@@ -136,8 +147,26 @@ function buildSession(data: unknown, expiresAt: number): AuthSession {
   throw new Error("El tipo de sesión no es válido.");
 }
 
+function buildReservedSupervisor(data: unknown): AuthNormalSession | null {
+  if (!isRecord(data) || typeof data.expiresAt !== "number") {
+    return null;
+  }
+
+  try {
+    const session = buildSession(data, data.expiresAt);
+
+    if (session.tipoSesion === "NORMAL" && session.rol === "SUPERVISOR") {
+      return session;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
 export const sessionStorage = {
-  // Guardar una nueva sesión.
+  // Guardar una sesión tradicional u operativa.
   async save(data: AuthSessionResponse): Promise<AuthSession> {
     if (
       !isRecord(data) ||
@@ -157,7 +186,40 @@ export const sessionStorage = {
     return session;
   },
 
-  // Recuperar la sesión almacenada.
+  // Guardar el empleado y conservar al supervisor.
+  async saveSupervisorOperationalSession(
+    data: AuthSessionResponse,
+    supervisor: AuthNormalSession,
+  ): Promise<AuthOperationalSession> {
+    const reservedSupervisor = buildReservedSupervisor(supervisor);
+
+    if (!reservedSupervisor) {
+      throw new Error("La sesión del supervisor ya no es válida.");
+    }
+
+    const session = buildSession(data, Date.now() + data.expiresIn * 1000);
+
+    if (
+      session.tipoSesion !== "OPERATIVA" ||
+      !isPositiveId(session.supervisorId) ||
+      session.gerenteId !== null ||
+      session.accessToken === reservedSupervisor.accessToken
+    ) {
+      throw new Error("La sesión operativa del supervisor no es válida.");
+    }
+
+    await SecureStore.setItemAsync(
+      SESSION_KEY,
+      JSON.stringify({
+        activeSession: session,
+        reservedSupervisorSession: reservedSupervisor,
+      }),
+    );
+
+    return session;
+  },
+
+  // Recuperar la sesión activa.
   async get(): Promise<AuthSession | null> {
     const storedSession = await SecureStore.getItemAsync(SESSION_KEY);
 
@@ -168,11 +230,22 @@ export const sessionStorage = {
     try {
       const parsed: unknown = JSON.parse(storedSession);
 
-      if (!isRecord(parsed) || typeof parsed.expiresAt !== "number") {
+      if (!isRecord(parsed)) {
         throw new Error("La sesión almacenada no es válida.");
       }
 
-      return buildSession(parsed, parsed.expiresAt);
+      // Compatibilidad con el almacenamiento anterior.
+      const activeSession =
+        "activeSession" in parsed ? parsed.activeSession : parsed;
+
+      if (
+        !isRecord(activeSession) ||
+        typeof activeSession.expiresAt !== "number"
+      ) {
+        throw new Error("La sesión almacenada no es válida.");
+      }
+
+      return buildSession(activeSession, activeSession.expiresAt);
     } catch {
       await SecureStore.deleteItemAsync(SESSION_KEY);
 
@@ -180,7 +253,51 @@ export const sessionStorage = {
     }
   },
 
-  // Eliminar la sesión almacenada.
+  // Recuperar al supervisor después del cierre confirmado.
+  async restoreSupervisorSession(
+    expectedSession: AuthOperationalSession,
+  ): Promise<AuthNormalSession | null> {
+    const storedSession = await SecureStore.getItemAsync(SESSION_KEY);
+
+    if (!storedSession) {
+      return null;
+    }
+
+    let parsed: unknown;
+
+    try {
+      parsed = JSON.parse(storedSession);
+    } catch {
+      await SecureStore.deleteItemAsync(SESSION_KEY);
+      return null;
+    }
+
+    if (!isRecord(parsed) || !isRecord(parsed.activeSession)) {
+      return null;
+    }
+
+    if (
+      parsed.activeSession.accessToken !== expectedSession.accessToken ||
+      parsed.activeSession.turnoId !== expectedSession.turnoId
+    ) {
+      throw new Error("La sesión operativa cambió.");
+    }
+
+    const supervisor = buildReservedSupervisor(
+      parsed.reservedSupervisorSession,
+    );
+
+    if (!supervisor) {
+      await SecureStore.deleteItemAsync(SESSION_KEY);
+      return null;
+    }
+
+    await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(supervisor));
+
+    return supervisor;
+  },
+
+  // Eliminar todas las sesiones almacenadas.
   async clear(): Promise<void> {
     await SecureStore.deleteItemAsync(SESSION_KEY);
   },

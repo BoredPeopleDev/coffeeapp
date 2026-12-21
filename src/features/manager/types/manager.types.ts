@@ -14,7 +14,7 @@ export interface TurnoActivoResponse {
   nombreEmpleado: string;
   sucursalId: number;
   nombreSucursal: string;
-  gerenteId: number;
+  gerenteId: number | null;
   fechaInicio: string;
   estado: "ACTIVO";
 }

@@ -1,4 +1,3 @@
-
 import { Stack } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -13,6 +12,7 @@ function RootNavigator() {
     isClient,
     isEmployee,
     isManager,
+    isSupervisor,
   } = useAuth();
 
   return (
@@ -29,9 +29,7 @@ function RootNavigator() {
         <Stack.Screen name="index" />
 
         {/* Clientes e invitados */}
-        <Stack.Protected
-          guard={!isInitializing && (isGuest || isClient)}
-        >
+        <Stack.Protected guard={!isInitializing && (isGuest || isClient)}>
           <Stack.Screen name="(tabs)" />
         </Stack.Protected>
 
@@ -48,6 +46,10 @@ function RootNavigator() {
         {/* Gerentes */}
         <Stack.Protected guard={!isInitializing && isManager}>
           <Stack.Screen name="(manager)" />
+        </Stack.Protected>
+        {/* Supervisores */}
+        <Stack.Protected guard={!isInitializing && isSupervisor}>
+          <Stack.Screen name="(supervisor)" />
         </Stack.Protected>
       </Stack>
     </SafeAreaProvider>

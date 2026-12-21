@@ -1,32 +1,34 @@
 import { useFocusEffect } from "expo-router";
 import {
-    CakeSlice,
-    ChevronRight,
-    Coffee,
-    Gift,
-    LogOut,
-    Plus,
-    Sandwich,
-    ScanQrCode,
-    ShoppingBag,
-    UserRound,
+  CakeSlice,
+  ChevronRight,
+  Coffee,
+  Gift,
+  LogOut,
+  Plus,
+  Sandwich,
+  ScanQrCode,
+  ShoppingBag,
+  UserRound,
 } from "lucide-react-native";
 import { useCallback, useRef, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    useWindowDimensions,
-    View,
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
 } from "react-native";
 import { useAuth } from "../../auth/hooks/useAuth";
 
+import { ApiError } from "../../../shared/api/httpClient";
+import CloseShiftPinModal from "../components/CloseShiftPinModal";
 import { useEmployee } from "../hooks/useEmployee";
-import EmployeePurchaseFlow from "./EmployeePurchaseFlow";
 import { useEmployeePurchase } from "../hooks/useEmployeePurchase";
+import EmployeePurchaseFlow from "./EmployeePurchaseFlow";
 
 const products = [
   {
@@ -53,8 +55,14 @@ const products = [
 ];
 
 export default function EmployeeDashboard() {
-  const { user, logout, operationalSession, invalidateOperationalSession } =
-    useAuth();
+  const {
+    user,
+    logout,
+    operationalSession,
+    invalidateOperationalSession,
+    isSupervisorOperationalSession,
+    finalizeSupervisorShift,
+  } = useAuth();
   const {
     turnoVisible,
     revalidandoTurno,
@@ -73,11 +81,21 @@ export default function EmployeeDashboard() {
   );
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [scannerSession, setScannerSession] = useState<typeof operationalSession>(null);
+  const [showCloseShiftModal, setShowCloseShiftModal] = useState(false);
+  const [closeShiftError, setCloseShiftError] = useState<string | null>(null);
+  const [scannerSession, setScannerSession] =
+    useState<typeof operationalSession>(null);
 
-  const purchase = useEmployeePurchase({ session: operationalSession, puedeOperar: puedeOperar && !isLoggingOut, revalidandoTurno });
+  const purchase = useEmployeePurchase({
+    session: operationalSession,
+    puedeOperar: puedeOperar && !isLoggingOut,
+    revalidandoTurno,
+  });
   const [redemptionLocked, setRedemptionLocked] = useState(false);
-  const purchaseLocked = redemptionLocked || purchase.estado === "REGISTRANDO" || purchase.estado === "RESULTADO_INCIERTO";
+  const purchaseLocked =
+    redemptionLocked ||
+    purchase.estado === "REGISTRANDO" ||
+    purchase.estado === "RESULTADO_INCIERTO";
   const { width } = useWindowDimensions();
   const isTablet = width >= 700;
 
@@ -89,8 +107,81 @@ export default function EmployeeDashboard() {
     if (operationalSession) setScannerSession(operationalSession);
   };
 
+  const handleConfirmCloseShift = async (nip: string): Promise<void> => {
+    if (
+      logoutRef.current ||
+      isLoggingOut ||
+      purchaseLocked ||
+      scannerSession !== null ||
+      !operationalSession ||
+      !isSupervisorOperationalSession
+    )
+      return;
+
+    if (!/^[0-9]{4}$/.test(nip)) {
+      setCloseShiftError("El NIP debe contener cuatro dígitos.");
+      return;
+    }
+
+    logoutRef.current = true;
+    setIsLoggingOut(true);
+    setCloseShiftError(null);
+
+    try {
+      await finalizeSupervisorShift(operationalSession, nip);
+      setShowCloseShiftModal(false);
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        switch (err.code) {
+          case "INVALID_PIN":
+            setCloseShiftError("El NIP ingresado es incorrecto.");
+            break;
+          case "PIN_BLOCKED":
+            setCloseShiftError("El NIP está bloqueado temporalmente.");
+            break;
+          case "PIN_NOT_CONFIGURED":
+            setCloseShiftError("No tienes un NIP configurado.");
+            break;
+          case "SHIFT_ALREADY_CLOSED":
+            setCloseShiftError("El turno ya fue finalizado.");
+            break;
+          default:
+            setCloseShiftError(
+              err.status === 0 || err.status >= 500
+                ? "No fue posible confirmar el cierre. Se verificará el estado del turno."
+                : err.status === 401
+                  ? "Tu sesión ha expirado."
+                  : err.message,
+            );
+        }
+      } else {
+        setCloseShiftError(
+          err instanceof Error
+            ? err.message
+            : "No fue posible finalizar el turno.",
+        );
+      }
+      await cargarTurnoActual();
+    } finally {
+      logoutRef.current = false;
+      setIsLoggingOut(false);
+    }
+  };
+
   const handleLogout = () => {
-    if (logoutRef.current || isLoggingOut || purchaseLocked) return;
+    if (
+      logoutRef.current ||
+      isLoggingOut ||
+      purchaseLocked ||
+      scannerSession !== null
+    )
+      return;
+
+    if (isSupervisorOperationalSession) {
+      setCloseShiftError(null);
+      setShowCloseShiftModal(true);
+      return;
+    }
 
     Alert.alert(
       "Cerrar sesión",
@@ -131,232 +222,263 @@ export default function EmployeeDashboard() {
 
   return (
     <>
-    <ScrollView
-      style={styles.safe}
-      contentContainerStyle={styles.container}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* ENCABEZADO */}
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <View>
-            <Text style={styles.logo}>CAFILOVERS</Text>
-            <Text style={styles.headerLabel}>PANEL DE EMPLEADO</Text>
-          </View>
-
-          <Pressable
-            style={[styles.logoutButton, isLoggingOut && { opacity: 0.6 }]}
-            onPress={handleLogout}
-            disabled={isLoggingOut || purchaseLocked}
-            accessibilityRole="button"
-            accessibilityLabel="Cerrar sesión"
-          >
-            {isLoggingOut ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <LogOut color="#FFFFFF" size={21} />
-            )}
-          </Pressable>
-        </View>
-
-        <View style={styles.headerContent}>
-          <View style={styles.avatar}>
-            <UserRound color="#174B32" size={25} />
-          </View>
-
-          <View style={styles.employeeInfo}>
-            <Text style={styles.greeting}>¡Hola, {nombreEmpleado}! 👋</Text>
-            <Text style={styles.subtitle}>
-              ¡Vamos a vender! Estas son las prioridades de la semana.
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.mainContent}>
-        <View style={styles.shiftCard}>
-          <Text style={styles.sectionTitle}>Turno operativo</Text>
-          <Text style={styles.shiftStatus}>
-            {puedeOperar
-              ? "Turno activo y validado"
-              : estadoValidacion === "SIN_TURNO"
-                ? "Sesión normal · Sin turno operativo"
-                : estadoValidacion === "INVALIDADO"
-                  ? "Sesión no válida"
-                  : loadingTurno
-                    ? revalidandoTurno
-                      ? "Verificando turno…"
-                      : "Validando turno…"
-                    : "Operaciones bloqueadas"}
-          </Text>
-          {turnoVisible && (
+      <ScrollView
+        style={styles.safe}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* ENCABEZADO */}
+        <View style={styles.header}>
+          <View style={styles.headerTop}>
             <View>
-              <Text style={styles.shiftDetail}>
-                Sucursal: {turnoVisible.nombreSucursal}
-              </Text>
-              <Text style={styles.shiftDetail}>
-                Turno: #{turnoVisible.turnoId}
-              </Text>
-              <Text style={styles.shiftDetail}>
-                Inicio:{" "}
-                {new Date(turnoVisible.fechaInicio).toLocaleString("es-MX")}
-              </Text>
+              <Text style={styles.logo}>CAFILOVERS</Text>
+              <Text style={styles.headerLabel}>PANEL DE EMPLEADO</Text>
             </View>
-          )}
-          <View style={styles.shiftValidationIndicator}>
-            {loadingTurno && <ActivityIndicator color="#174B32" size="small" />}
-          </View>
-          {errorTurno && <Text style={styles.shiftError}>{errorTurno}</Text>}
-          {estadoValidacion === "SIN_TURNO" && (
-            <Text style={styles.shiftDetail}>
-              Solicita a un gerente que abra tu turno.
-            </Text>
-          )}
-          {estadoValidacion === "ERROR" && (
+
             <Pressable
-              style={styles.retryButton}
-              disabled={isLoggingOut}
-              onPress={() => {
-                void cargarTurnoActual();
-              }}
+              style={[styles.logoutButton, isLoggingOut && { opacity: 0.6 }]}
+              onPress={handleLogout}
+              disabled={
+                isLoggingOut || purchaseLocked || scannerSession !== null
+              }
               accessibilityRole="button"
+              accessibilityLabel={
+                isSupervisorOperationalSession
+                  ? "Finalizar turno"
+                  : "Cerrar sesión"
+              }
             >
-              <Text style={styles.retryText}>Reintentar validación</Text>
+              {isLoggingOut ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <LogOut color="#FFFFFF" size={21} />
+              )}
             </Pressable>
-          )}
-        </View>
-        {/* ESCÁNER QR */}
-        <View style={styles.scannerCard}>
-          <View style={styles.scannerHeading}>
-            <ScanQrCode color="#FFFFFF" size={28} />
-            <Text style={styles.scannerHeadingText}>REGISTRAR VISITA</Text>
           </View>
 
-          <Text style={styles.scannerDescription}>
-            Escanea el código QR del cliente para registrar sus sellos de
-            fidelización.
-          </Text>
-
-          <Pressable
-            style={[
-              styles.scanButton,
-              (!purchase.puedeOperar || purchaseLocked) && { opacity: 0.45 },
-            ]}
-            onPress={handleScan}
-            disabled={!purchase.puedeOperar || purchaseLocked}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !purchase.puedeOperar || purchaseLocked }}
-          >
-            <ScanQrCode color="#174B32" size={21} />
-            <Text style={styles.scanButtonText}>ESCANEAR CÓDIGO QR</Text>
-            <ChevronRight color="#174B32" size={20} />
-          </Pressable>
-        </View>
-
-        {/* PRODUCTOS DE LA SEMANA */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View>
-              <Text style={styles.sectionTitle}>Productos de la semana</Text>
-              <Text style={styles.sectionDescription}>
-                Datos demostrativos · No es el catálogo real.
-              </Text>
+          <View style={styles.headerContent}>
+            <View style={styles.avatar}>
+              <UserRound color="#174B32" size={25} />
             </View>
 
-            <Coffee color="#A8754F" size={25} />
+            <View style={styles.employeeInfo}>
+              <Text style={styles.greeting}>¡Hola, {nombreEmpleado}! 👋</Text>
+              <Text style={styles.subtitle}>
+                ¡Vamos a vender! Estas son las prioridades de la semana.
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.mainContent}>
+          <View style={styles.shiftCard}>
+            <Text style={styles.sectionTitle}>Turno operativo</Text>
+            <Text style={styles.shiftStatus}>
+              {puedeOperar
+                ? "Turno activo y validado"
+                : estadoValidacion === "SIN_TURNO"
+                  ? "Sesión normal · Sin turno operativo"
+                  : estadoValidacion === "INVALIDADO"
+                    ? "Sesión no válida"
+                    : loadingTurno
+                      ? revalidandoTurno
+                        ? "Verificando turno…"
+                        : "Validando turno…"
+                      : "Operaciones bloqueadas"}
+            </Text>
+            {turnoVisible && (
+              <View>
+                <Text style={styles.shiftDetail}>
+                  Sucursal: {turnoVisible.nombreSucursal}
+                </Text>
+                <Text style={styles.shiftDetail}>
+                  Turno: #{turnoVisible.turnoId}
+                </Text>
+                <Text style={styles.shiftDetail}>
+                  Inicio:{" "}
+                  {new Date(turnoVisible.fechaInicio).toLocaleString("es-MX")}
+                </Text>
+              </View>
+            )}
+            <View style={styles.shiftValidationIndicator}>
+              {loadingTurno && (
+                <ActivityIndicator color="#174B32" size="small" />
+              )}
+            </View>
+            {errorTurno && <Text style={styles.shiftError}>{errorTurno}</Text>}
+            {estadoValidacion === "SIN_TURNO" && (
+              <Text style={styles.shiftDetail}>
+                Solicita a un gerente que abra tu turno.
+              </Text>
+            )}
+            {estadoValidacion === "ERROR" && (
+              <Pressable
+                style={styles.retryButton}
+                disabled={isLoggingOut}
+                onPress={() => {
+                  void cargarTurnoActual();
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.retryText}>Reintentar validación</Text>
+              </Pressable>
+            )}
+          </View>
+          {/* ESCÁNER QR */}
+          <View style={styles.scannerCard}>
+            <View style={styles.scannerHeading}>
+              <ScanQrCode color="#FFFFFF" size={28} />
+              <Text style={styles.scannerHeadingText}>REGISTRAR VISITA</Text>
+            </View>
+
+            <Text style={styles.scannerDescription}>
+              Escanea el código QR del cliente para registrar sus sellos de
+              fidelización.
+            </Text>
+
+            <Pressable
+              style={[
+                styles.scanButton,
+                (!purchase.puedeOperar || purchaseLocked) && { opacity: 0.45 },
+              ]}
+              onPress={handleScan}
+              disabled={!purchase.puedeOperar || purchaseLocked}
+              accessibilityRole="button"
+              accessibilityState={{
+                disabled: !purchase.puedeOperar || purchaseLocked,
+              }}
+            >
+              <ScanQrCode color="#174B32" size={21} />
+              <Text style={styles.scanButtonText}>ESCANEAR CÓDIGO QR</Text>
+              <ChevronRight color="#174B32" size={20} />
+            </Pressable>
           </View>
 
-          <View style={isTablet && styles.productGrid}>
-            {products.map((product) => {
-              const ProductIcon = product.icon;
+          {/* PRODUCTOS DE LA SEMANA */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View>
+                <Text style={styles.sectionTitle}>Productos de la semana</Text>
+                <Text style={styles.sectionDescription}>
+                  Datos demostrativos · No es el catálogo real.
+                </Text>
+              </View>
 
-              return (
-                <View
-                  key={product.id}
-                  style={[
-                    styles.productCard,
-                    isTablet && styles.productCardTablet,
-                  ]}
-                >
+              <Coffee color="#A8754F" size={25} />
+            </View>
+
+            <View style={isTablet && styles.productGrid}>
+              {products.map((product) => {
+                const ProductIcon = product.icon;
+
+                return (
                   <View
+                    key={product.id}
                     style={[
-                      styles.productImage,
-                      { backgroundColor: product.color },
+                      styles.productCard,
+                      isTablet && styles.productCardTablet,
                     ]}
                   >
-                    <ProductIcon color="#69452F" size={38} />
+                    <View
+                      style={[
+                        styles.productImage,
+                        { backgroundColor: product.color },
+                      ]}
+                    >
+                      <ProductIcon color="#69452F" size={38} />
+                    </View>
+
+                    <View style={styles.productInfo}>
+                      <Text style={styles.productName}>{product.name}</Text>
+
+                      <Text style={styles.productDescription}>
+                        {product.description}
+                      </Text>
+
+                      <Text style={styles.productLabel}>PRODUCTO DEMO</Text>
+                    </View>
                   </View>
-
-                  <View style={styles.productInfo}>
-                    <Text style={styles.productName}>{product.name}</Text>
-
-                    <Text style={styles.productDescription}>
-                      {product.description}
-                    </Text>
-
-                    <Text style={styles.productLabel}>PRODUCTO DEMO</Text>
-                  </View>
-                </View>
-              );
-            })}
+                );
+              })}
+            </View>
           </View>
-        </View>
 
-        {/* PROMOCIONES */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View>
-              <Text style={styles.sectionTitle}>Promociones de ejemplo</Text>
-              <Text style={styles.sectionDescription}>
-                Datos demostrativos · No son ofertas vigentes.
+          {/* PROMOCIONES */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View>
+                <Text style={styles.sectionTitle}>Promociones de ejemplo</Text>
+                <Text style={styles.sectionDescription}>
+                  Datos demostrativos · No son ofertas vigentes.
+                </Text>
+              </View>
+
+              <Gift color="#A8754F" size={25} />
+            </View>
+
+            <View style={styles.promotionCard}>
+              <View style={styles.promotionBadge}>
+                <Gift color="#FFFFFF" size={14} />
+                <Text style={styles.promotionBadgeText}>PROMOCIÓN DEMO</Text>
+              </View>
+
+              <Text style={styles.promotionTitle}>¡Combo por $100!</Text>
+
+              <View style={styles.promotionItems}>
+                <View style={styles.promotionProduct}>
+                  <View style={styles.promotionIcon}>
+                    <Coffee color="#69452F" size={34} />
+                  </View>
+                  <Text style={styles.promotionItemText}>2 cafés</Text>
+                </View>
+
+                <Plus color="#FFFFFF" size={25} />
+
+                <View style={styles.promotionProduct}>
+                  <View style={styles.promotionIcon}>
+                    <CakeSlice color="#69452F" size={34} />
+                  </View>
+                  <Text style={styles.promotionItemText}>1 postre</Text>
+                </View>
+              </View>
+
+              <View style={styles.promotionDivider} />
+
+              <Text style={styles.promotionPrice}>2 cafés + 1 postre</Text>
+
+              <Text style={styles.promotionMessage}>
+                Ejemplo visual. No ofrecer como promoción vigente.
               </Text>
             </View>
-
-            <Gift color="#A8754F" size={25} />
-          </View>
-
-          <View style={styles.promotionCard}>
-            <View style={styles.promotionBadge}>
-              <Gift color="#FFFFFF" size={14} />
-              <Text style={styles.promotionBadgeText}>PROMOCIÓN DEMO</Text>
-            </View>
-
-            <Text style={styles.promotionTitle}>¡Combo por $100!</Text>
-
-            <View style={styles.promotionItems}>
-              <View style={styles.promotionProduct}>
-                <View style={styles.promotionIcon}>
-                  <Coffee color="#69452F" size={34} />
-                </View>
-                <Text style={styles.promotionItemText}>2 cafés</Text>
-              </View>
-
-              <Plus color="#FFFFFF" size={25} />
-
-              <View style={styles.promotionProduct}>
-                <View style={styles.promotionIcon}>
-                  <CakeSlice color="#69452F" size={34} />
-                </View>
-                <Text style={styles.promotionItemText}>1 postre</Text>
-              </View>
-            </View>
-
-            <View style={styles.promotionDivider} />
-
-            <Text style={styles.promotionPrice}>2 cafés + 1 postre</Text>
-
-            <Text style={styles.promotionMessage}>
-              Ejemplo visual. No ofrecer como promoción vigente.
-            </Text>
           </View>
         </View>
-      </View>
 
-      <Text style={styles.footer}>CAFILOVERS · Cada visita cuenta</Text>
-    </ScrollView>
-    {scannerSession !== null && scannerSession === operationalSession && (
-      <EmployeePurchaseFlow session={scannerSession} onRedemptionLock={setRedemptionLocked} purchase={purchase} onClose={() => { purchase.reiniciarCompra(); setScannerSession(null); }} />
-    )}
+        <Text style={styles.footer}>CAFILOVERS · Cada visita cuenta</Text>
+      </ScrollView>
+      {scannerSession !== null && scannerSession === operationalSession && (
+        <EmployeePurchaseFlow
+          session={scannerSession}
+          onRedemptionLock={setRedemptionLocked}
+          purchase={purchase}
+          onClose={() => {
+            purchase.reiniciarCompra();
+            setScannerSession(null);
+          }}
+        />
+      )}
+      <CloseShiftPinModal
+        visible={showCloseShiftModal && isSupervisorOperationalSession}
+        nombreEmpleado={nombreEmpleado}
+        loading={isLoggingOut}
+        error={closeShiftError}
+        onClose={() => {
+          if (!logoutRef.current && !isLoggingOut) {
+            setShowCloseShiftModal(false);
+            setCloseShiftError(null);
+          }
+        }}
+        onConfirm={handleConfirmCloseShift}
+      />
     </>
   );
 }
