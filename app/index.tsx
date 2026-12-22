@@ -36,6 +36,9 @@ export default function Index() {
       case null:
         router.replace("/(tabs)");
         break;
+      case "SUPERVISOR":
+        router.replace("/(supervisor)");
+        break;
     }
   }, [isInitializing, navigationKey, isAdmin, role, router]);
 

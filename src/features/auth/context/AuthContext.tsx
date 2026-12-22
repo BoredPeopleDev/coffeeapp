@@ -8,8 +8,10 @@ import { authApi } from "../api/authApi";
 import type { IAuthService } from "../services/IAuthService";
 import { sessionStorage } from "../services/sessionStorage";
 
+import { cerrarTurnoNip } from "@/features/employee/api/employeeApi";
 import type {
   AbrirTurnoResponse,
+  AbrirTurnoSupervisorResponse,
   AuthOperationalSession,
   AuthSession,
   AuthSessionResponse,
@@ -33,10 +35,24 @@ interface AuthContextValue {
     confirmPassword: string,
   ) => Promise<AuthSession | null>;
 
+  // Apertura mediante gerente.
   replaceWithOperationalSession: (
     data: AbrirTurnoResponse,
     expectedManagerToken: string,
   ) => Promise<AuthOperationalSession>;
+
+  // Apertura mediante supervisor.
+  replaceWithSupervisorOperationalSession: (
+    data: AbrirTurnoSupervisorResponse,
+    expectedSupervisorToken: string,
+  ) => Promise<AuthOperationalSession>;
+
+  // Recuperación de la sesión supervisora.
+  // Finalizar el turno y recuperar la sesión supervisora.
+  finalizeSupervisorShift: (
+    expectedSession: AuthOperationalSession,
+    nip: string,
+  ) => Promise<boolean>;
 
   logout: () => Promise<void>;
 
@@ -70,6 +86,11 @@ export function AuthProvider({
   const initializingRef = useRef(true);
 
   const operationRef = useRef(false);
+  // Control del cierre de un turno iniciado por supervisor.
+  const closingShiftRef = useRef<AuthOperationalSession | null>(null);
+
+  // Registrar invalidaciones recibidas durante el cierre.
+  const pendingInvalidationRef = useRef(false);
 
   const sessionVersionRef = useRef(0);
 
@@ -205,6 +226,8 @@ export function AuthProvider({
   }, [enqueueStorage, updateUser]);
 
   // Invalidar únicamente la instancia operativa que originó la consulta.
+  // Invalidar únicamente la instancia operativa
+  // que originó la consulta.
   const invalidateOperationalSession = useCallback(
     async (expectedSession: AuthOperationalSession): Promise<boolean> => {
       const current = userRef.current;
@@ -213,8 +236,16 @@ export function AuthProvider({
         return false;
       }
 
-      // logout actualiza userRef sincrónicamente antes del primer await.
+      // Si estamos finalizando este mismo turno,
+      // diferir la invalidación hasta conocer el resultado.
+      if (closingShiftRef.current === expectedSession) {
+        pendingInvalidationRef.current = true;
+
+        return false;
+      }
+
       await logout();
+
       return true;
     },
     [logout],
@@ -413,6 +444,218 @@ export function AuthProvider({
     }
   };
 
+  // Sustituir la sesión del supervisor por la sesión
+  // operativa del empleado, conservando al supervisor.
+  const replaceWithSupervisorOperationalSession = async (
+    data: AbrirTurnoSupervisorResponse,
+    expectedSupervisorToken: string,
+  ): Promise<AuthOperationalSession> => {
+    const currentSession = userRef.current;
+
+    if (
+      !currentSession ||
+      currentSession.rol !== "SUPERVISOR" ||
+      currentSession.tipoSesion !== "NORMAL" ||
+      currentSession.expiresAt <= Date.now() ||
+      currentSession.accessToken !== expectedSupervisorToken
+    ) {
+      throw new Error(
+        "La sesión original del supervisor ya no está disponible.",
+      );
+    }
+
+    if (
+      !data ||
+      data.rol !== "EMPLEADO" ||
+      data.tipoSesion !== "OPERATIVA" ||
+      data.accessToken === currentSession.accessToken ||
+      !Number.isSafeInteger(data.supervisorId) ||
+      data.supervisorId <= 0
+    ) {
+      throw new Error(
+        "La respuesta no corresponde a una sesión operativa válida.",
+      );
+    }
+
+    const version = beginOperation();
+
+    try {
+      return await enqueueStorage(async () => {
+        if (sessionVersionRef.current !== version) {
+          throw new Error("La operación de autenticación fue cancelada.");
+        }
+
+        const session = await sessionStorage.saveSupervisorOperationalSession(
+          data,
+          currentSession,
+        );
+
+        if (sessionVersionRef.current !== version) {
+          throw new Error("La sesión cambió durante la autenticación.");
+        }
+
+        updateUser(session);
+
+        return session;
+      });
+    } catch (err: unknown) {
+      if (sessionVersionRef.current === version) {
+        setError("No se pudo establecer la sesión operativa.");
+      }
+
+      throw err;
+    } finally {
+      finishOperation(version);
+    }
+  };
+
+  // Recuperar al supervisor después de confirmar
+  // el cierre del turno operativo en el backend.
+  // =====================================================
+  // Finalizar turno iniciado por supervisor y recuperar
+  // la sesión supervisora únicamente tras el cierre.
+  // =====================================================
+
+  const finalizeSupervisorShift = async (
+    expectedSession: AuthOperationalSession,
+    nip: string,
+  ): Promise<boolean> => {
+    const currentSession = userRef.current;
+
+    // Validar que seguimos trabajando con la misma sesión.
+    if (
+      !currentSession ||
+      currentSession !== expectedSession ||
+      currentSession.tipoSesion !== "OPERATIVA" ||
+      currentSession.rol !== "EMPLEADO" ||
+      currentSession.gerenteId !== null ||
+      typeof currentSession.supervisorId !== "number" ||
+      !Number.isSafeInteger(currentSession.supervisorId) ||
+      currentSession.supervisorId <= 0 ||
+      currentSession.expiresAt <= Date.now()
+    ) {
+      throw new Error("No existe una sesión operativa de supervisor válida.");
+    }
+
+    // Validar exclusivamente el formato del NIP.
+    if (!/^[0-9]{4}$/.test(nip)) {
+      throw new Error("El NIP debe contener exactamente cuatro dígitos.");
+    }
+
+    const version = beginOperation();
+
+    closingShiftRef.current = expectedSession;
+    pendingInvalidationRef.current = false;
+
+    let cierreConfirmado = false;
+
+    try {
+      // =================================================
+      // 1. Solicitar el cierre al backend.
+      // =================================================
+
+      const response = await cerrarTurnoNip(expectedSession.accessToken, {
+        nip,
+      });
+
+      // =================================================
+      // 2. Validar la respuesta del servidor.
+      // =================================================
+
+      if (
+        !response ||
+        response.exito !== true ||
+        response.codigo !== "SHIFT_CLOSED" ||
+        response.estado !== "FINALIZADO" ||
+        response.turnoId !== expectedSession.turnoId ||
+        response.empleadoId !== expectedSession.empleadoId ||
+        response.sucursalId !== expectedSession.sucursalId ||
+        typeof response.fechaFin !== "string" ||
+        !Number.isFinite(Date.parse(response.fechaFin))
+      ) {
+        throw new Error("No fue posible confirmar el cierre del turno.");
+      }
+
+      cierreConfirmado = true;
+
+      // Verificar que la sesión no haya cambiado
+      // mientras esperábamos la respuesta.
+      if (
+        sessionVersionRef.current !== version ||
+        userRef.current !== expectedSession
+      ) {
+        return false;
+      }
+
+      // =================================================
+      // 3. Recuperar la sesión supervisora almacenada.
+      // =================================================
+
+      return await enqueueStorage(async () => {
+        if (
+          sessionVersionRef.current !== version ||
+          userRef.current !== expectedSession
+        ) {
+          return false;
+        }
+
+        const supervisor =
+          await sessionStorage.restoreSupervisorSession(expectedSession);
+
+        if (sessionVersionRef.current !== version) {
+          return false;
+        }
+
+        // Si la sesión supervisora expiró o no existe,
+        // regresar al modo invitado.
+        if (!supervisor || supervisor.expiresAt <= Date.now()) {
+          await sessionStorage.clear();
+
+          if (sessionVersionRef.current === version) {
+            updateUser(null);
+          }
+
+          return false;
+        }
+
+        // =================================================
+        // 4. Activar nuevamente al supervisor.
+        // =================================================
+
+        updateUser(supervisor);
+
+        return true;
+      });
+    } catch (err: unknown) {
+      // Si el turno ya terminó, no debemos conservar
+      // una sesión operativa que dejó de ser válida.
+      if (
+        sessionVersionRef.current === version &&
+        userRef.current === expectedSession &&
+        (cierreConfirmado || pendingInvalidationRef.current)
+      ) {
+        await logout();
+      }
+
+      if (sessionVersionRef.current === version) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No fue posible finalizar el turno.",
+        );
+      }
+
+      throw err;
+    } finally {
+      if (closingShiftRef.current === expectedSession) {
+        closingShiftRef.current = null;
+        pendingInvalidationRef.current = false;
+      }
+
+      finishOperation(version);
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -424,6 +667,8 @@ export function AuthProvider({
         login,
         register,
         replaceWithOperationalSession,
+        replaceWithSupervisorOperationalSession,
+        finalizeSupervisorShift,
         logout,
         invalidateOperationalSession,
       }}

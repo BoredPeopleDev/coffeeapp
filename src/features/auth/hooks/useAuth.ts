@@ -9,6 +9,7 @@ const ROLE_ROUTES: Record<UserRole, Href> = {
   CLIENTE: "/(tabs)",
   EMPLEADO: "/(employee)",
   GERENTE: "/(manager)",
+  SUPERVISOR: "/(supervisor)",
   ADMIN: "/",
 };
 
@@ -28,32 +29,26 @@ export function useAuth() {
   const isGuest = !isInitializing && !isAuthenticated;
 
   const isClient = role === "CLIENTE";
-
   const isEmployee = role === "EMPLEADO";
-
   const isManager = role === "GERENTE";
-
+  const isSupervisor = role === "SUPERVISOR";
   const isAdmin = role === "ADMIN";
 
-  // Empleado autenticado mediante correo
-  // y contraseña, sin sesión operativa.
   const isNormalEmployee = isEmployee && tipoSesion === "NORMAL";
 
-  // Empleado autenticado mediante
-  // la apertura de un turno operativo.
   const isOperationalEmployee = isEmployee && tipoSesion === "OPERATIVA";
 
-  // Datos de la sesión operativa actual.
   const operationalSession =
     isAuthenticated && user?.tipoSesion === "OPERATIVA" ? user : null;
 
   const turnoId = operationalSession?.turnoId ?? null;
-
   const empleadoId = operationalSession?.empleadoId ?? null;
-
   const sucursalId = operationalSession?.sucursalId ?? null;
-
   const gerenteId = operationalSession?.gerenteId ?? null;
+  const supervisorId = operationalSession?.supervisorId ?? null;
+
+  const isSupervisorOperationalSession =
+    isOperationalEmployee && supervisorId !== null && gerenteId === null;
 
   const hasRole = (...roles: UserRole[]): boolean => {
     return role !== null && roles.includes(role);
@@ -73,10 +68,12 @@ export function useAuth() {
     isClient,
     isEmployee,
     isManager,
+    isSupervisor,
     isAdmin,
 
     isNormalEmployee,
     isOperationalEmployee,
+    isSupervisorOperationalSession,
 
     operationalSession,
 
@@ -84,6 +81,7 @@ export function useAuth() {
     empleadoId,
     sucursalId,
     gerenteId,
+    supervisorId,
 
     hasRole,
     getRouteByRole,

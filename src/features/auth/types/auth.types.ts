@@ -1,4 +1,9 @@
-export type UserRole = "ADMIN" | "GERENTE" | "EMPLEADO" | "CLIENTE";
+export type UserRole =
+  | "ADMIN"
+  | "GERENTE"
+  | "SUPERVISOR"
+  | "EMPLEADO"
+  | "CLIENTE";
 
 export type TipoSesion = "NORMAL" | "OPERATIVA";
 
@@ -27,17 +32,25 @@ export interface AuthResponse {
   expiresIn: number;
 }
 
-// Respuesta del endpoint de apertura de turno.
-export interface AbrirTurnoResponse extends AuthResponse {
+// Datos comunes de una apertura de turno.
+export interface AbrirTurnoBaseResponse extends AuthResponse {
   rol: "EMPLEADO";
   tipoSesion: "OPERATIVA";
 
   turnoId: number;
   empleadoId: number;
   sucursalId: number;
-  gerenteId: number;
-
   fechaInicio: string;
+}
+
+// Respuesta de apertura mediante gerente.
+export interface AbrirTurnoResponse extends AbrirTurnoBaseResponse {
+  gerenteId: number;
+}
+
+// Respuesta de apertura mediante supervisor.
+export interface AbrirTurnoSupervisorResponse extends AbrirTurnoBaseResponse {
+  supervisorId: number;
 }
 
 // Sesión tradicional almacenada localmente.
@@ -47,7 +60,9 @@ export interface AuthNormalSession extends AuthResponse {
 }
 
 // Sesión operativa almacenada localmente.
-export interface AuthOperationalSession extends AbrirTurnoResponse {
+export interface AuthOperationalSession extends AbrirTurnoBaseResponse {
+  gerenteId: number | null;
+  supervisorId?: number | null;
   expiresAt: number;
 }
 
@@ -55,4 +70,7 @@ export interface AuthOperationalSession extends AbrirTurnoResponse {
 export type AuthSession = AuthNormalSession | AuthOperationalSession;
 
 // Respuestas que pueden generar una sesión.
-export type AuthSessionResponse = AuthResponse | AbrirTurnoResponse;
+export type AuthSessionResponse =
+  | AuthResponse
+  | AbrirTurnoResponse
+  | AbrirTurnoSupervisorResponse;

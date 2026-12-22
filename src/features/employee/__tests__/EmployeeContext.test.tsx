@@ -146,6 +146,9 @@ function configurarAuth(
     error: null,
     isInitializing: false,
     isAuthenticated: true,
+    isSupervisor: false,
+    isSupervisorOperationalSession: false,
+    supervisorId: null,
 
     // =========================================
     // Rol y tipo de sesión
@@ -186,9 +189,17 @@ function configurarAuth(
       .fn<ReturnType<typeof useAuth>["logout"]>()
       .mockResolvedValue(undefined),
 
-    replaceWithOperationalSession: jest
-      .fn<ReturnType<typeof useAuth>["replaceWithOperationalSession"]>()
-      .mockResolvedValue(session),
+    replaceWithOperationalSession:
+      jest.fn<ReturnType<typeof useAuth>["replaceWithOperationalSession"]>(),
+
+    replaceWithSupervisorOperationalSession:
+      jest.fn<
+        ReturnType<typeof useAuth>["replaceWithSupervisorOperationalSession"]
+      >(),
+
+    finalizeSupervisorShift: jest
+      .fn<ReturnType<typeof useAuth>["finalizeSupervisorShift"]>()
+      .mockResolvedValue(false),
 
     invalidateOperationalSession,
 

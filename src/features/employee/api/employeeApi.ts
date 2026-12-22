@@ -1,7 +1,10 @@
 import { ApiError, httpClient } from "../../../shared/api/httpClient";
 
 import type { IEmployeeService } from "../services/IEmployeeService";
-import type { TurnoActualResponse } from "../types/employee.types";
+import type {
+  CerrarTurnoNipRequest,
+  CerrarTurnoNipResponse, TurnoActualResponse
+} from "../types/employee.types";
 
 function esIdValido(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
@@ -24,7 +27,7 @@ function esTurnoActual(value: unknown): value is TurnoActualResponse {
     esTextoValido(turno.nombreEmpleado) &&
     esIdValido(turno.sucursalId) &&
     esTextoValido(turno.nombreSucursal) &&
-    esIdValido(turno.gerenteId) &&
+    (turno.gerenteId === null || esIdValido(turno.gerenteId)) &&
     esTextoValido(turno.fechaInicio) &&
     Number.isFinite(Date.parse(turno.fechaInicio)) &&
     turno.estado === "ACTIVO"
@@ -58,3 +61,31 @@ export const employeeApi: IEmployeeService = {
     return data;
   },
 };
+// =====================================================
+// Cerrar turno abierto por un supervisor
+// =====================================================
+
+export async function cerrarTurnoNip(
+  accessToken: string,
+  payload: CerrarTurnoNipRequest,
+): Promise<CerrarTurnoNipResponse> {
+  if (!esTextoValido(accessToken)) {
+    throw new ApiError(
+      0,
+      "No hay un token operativo disponible.",
+      "MISSING_OPERATIONAL_TOKEN",
+    );
+  }
+
+  if (typeof payload.nip !== "string" || !/^[0-9]{4}$/.test(payload.nip)) {
+    throw new Error("El NIP debe contener exactamente cuatro dígitos.");
+  }
+
+  return httpClient<CerrarTurnoNipResponse>("/empleados/turnos/cerrar-nip", {
+    method: "POST",
+    accessToken,
+    body: JSON.stringify({
+      nip: payload.nip,
+    }),
+  });
+}

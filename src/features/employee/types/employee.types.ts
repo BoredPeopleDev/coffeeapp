@@ -1,21 +1,33 @@
-/**
- * Estado de un turno operativo válido.
- */
 export type EstadoTurnoOperativo = "ACTIVO";
 
-/**
- * Respuesta del endpoint:
- * GET /empleados/turnos/actual
- *
- * Equivalente al DTO TurnoActivoResponse del backend.
- */
+// GET /empleados/turnos/actual
 export interface TurnoActualResponse {
   turnoId: number;
   empleadoId: number;
   nombreEmpleado: string;
   sucursalId: number;
   nombreSucursal: string;
-  gerenteId: number;
+  gerenteId: number | null;
   fechaInicio: string;
   estado: EstadoTurnoOperativo;
+}
+
+// POST /empleados/turnos/cerrar-nip
+export interface CerrarTurnoNipRequest {
+  nip: string;
+}
+
+// Respuesta del cierre mediante NIP.
+export interface CerrarTurnoNipResponse {
+  exito: boolean;
+  codigo: string;
+  mensaje: string;
+  turnoId: number;
+  empleadoId: number;
+  sucursalId: number;
+  fechaInicio: string;
+  fechaFin: string;
+  estado: "FINALIZADO";
+  intentosRestantes: number | null;
+  bloqueadoHasta: string | null;
 }
